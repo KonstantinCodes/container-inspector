@@ -25,7 +25,14 @@ data class ServiceDefinition(
      * For tagged iterators, this will be resolved when building the graph
      */
     fun getServiceDependencies(): List<String> {
-        return arguments.filterIsInstance<Argument.ServiceArgument>().map { it.serviceId }
+        return arguments.flatMap { argument ->
+            when (argument) {
+                is Argument.ServiceArgument -> listOf(argument.serviceId)
+                // References made by an anonymous inline definition belong to the enclosing service
+                is Argument.InlineServiceArgument -> argument.dependencies
+                else -> emptyList()
+            }
+        }
     }
 
     /**
@@ -66,6 +73,12 @@ sealed class Argument {
     data class StringArgument(val value: String) : Argument()
     data class NullArgument(val value: String = "null") : Argument()
     data class TaggedIteratorArgument(val tag: String) : Argument()
+
+    /**
+     * Anonymous service defined inline in an argument (`<argument type="service"><service class="..."/></argument>`).
+     * It has no id, so it is not a node of its own; [dependencies] are the services it references.
+     */
+    data class InlineServiceArgument(val className: String?, val dependencies: List<String>) : Argument()
 }
 
 /**

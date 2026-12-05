@@ -11,6 +11,12 @@ class ServiceGraph {
     private val aliasToMaster = mutableMapOf<String, String>() // alias -> master service id
 
     /**
+     * Non-fatal problems found while parsing, e.g. malformed XML that had to be repaired
+     */
+    var parseWarnings: List<String> = emptyList()
+        internal set
+
+    /**
      * Resolve alias mappings
      */
     fun resolveAliases(aliasMap: Map<String, List<String>>) {

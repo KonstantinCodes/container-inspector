@@ -87,6 +87,7 @@ tasks {
             <h3>2.0.0</h3>
             <ul>
                 <li><strong>Platform Update</strong> - Compatible with PhpStorm 2026.1 and newer, built against PhpStorm 2026.3</li>
+                <li><strong>Parser Fixes</strong> - Inline (anonymous) services no longer show up as a service without id, and a malformed tag attribute no longer prevents the container from loading</li>
             </ul>
             <h3>1.2.1</h3>
             <ul>

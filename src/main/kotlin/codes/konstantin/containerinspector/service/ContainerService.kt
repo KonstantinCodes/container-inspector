@@ -1,5 +1,7 @@
 package codes.konstantin.containerinspector.service
 
+import com.intellij.notification.NotificationGroupManager
+import com.intellij.notification.NotificationType
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.VirtualFile
@@ -32,7 +34,7 @@ class ContainerService(private val project: Project) {
             this.containerFile = compiledContainerFile
 
             // Parse the container
-            graph = parser.parse(compiledContainerFile)
+            graph = parser.parse(compiledContainerFile).also { showParseWarnings(it) }
 
             // Set up file watchers
             setupFileWatchers()
@@ -51,7 +53,7 @@ class ContainerService(private val project: Project) {
         val file = containerFile ?: return
 
         try {
-            graph = parser.parse(file)
+            graph = parser.parse(file).also { showParseWarnings(it) }
             notifyContainerLoaded()
         } catch (e: Exception) {
             notifyContainerLoadFailed(e)
@@ -123,6 +125,17 @@ class ContainerService(private val project: Project) {
      */
     fun removeListener(listener: ContainerLoadListener) {
         listeners.remove(listener)
+    }
+
+    /**
+     * Non-blocking balloon for problems the parser recovered from (the container still loads)
+     */
+    private fun showParseWarnings(graph: ServiceGraph) {
+        if (graph.parseWarnings.isEmpty()) return
+        NotificationGroupManager.getInstance()
+            .getNotificationGroup("Container Inspector for Symfony")
+            .createNotification("Container loaded with warnings", graph.parseWarnings.joinToString("<br>"), NotificationType.WARNING)
+            .notify(project)
     }
 
     private fun notifyContainerLoaded() {
