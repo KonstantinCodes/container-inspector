@@ -138,3 +138,89 @@ tasks {
         token.set(System.getenv("PUBLISH_TOKEN"))
     }
 }
+
+// Install the built plugin into a locally installed IDE, to try it with your real settings and projects.
+// The target is the IDE's user plugins directory: set it with -PlocalIdePluginsDir=... (or in
+// ~/.gradle/gradle.properties, or the LOCAL_IDE_PLUGINS_DIR environment variable); otherwise the newest
+// PhpStorm configuration directory is used. Only this plugin's own folder in there is replaced.
+interface InstallPluginServices {
+    @get:Inject val files: FileSystemOperations
+    @get:Inject val archives: ArchiveOperations
+}
+
+tasks.register("installPluginLocally") {
+    group = "intellij platform"
+    description = "Installs the built plugin into the local PhpStorm (close PhpStorm first, then start it again)"
+    dependsOn(tasks.buildPlugin)
+
+    val services = objects.newInstance<InstallPluginServices>()
+    val pluginZip = tasks.buildPlugin.flatMap { it.archiveFile }
+    val pluginDirName = project.name
+    val pluginVersion = project.version.toString()
+    val configuredPluginsDir = providers.gradleProperty("localIdePluginsDir")
+        .orElse(providers.environmentVariable("LOCAL_IDE_PLUGINS_DIR"))
+    val installWhileRunning = providers.gradleProperty("installWhileRunning").map { it.toBoolean() }.orElse(false)
+    val userHome = providers.systemProperty("user.home")
+    val osName = providers.systemProperty("os.name")
+    val appData = providers.environmentVariable("APPDATA")
+
+    doLast {
+        val pluginsDir = configuredPluginsDir.orNull?.let { File(it) } ?: run {
+            val os = osName.get().lowercase()
+            val jetBrainsDir = when {
+                "mac" in os -> File(userHome.get(), "Library/Application Support/JetBrains")
+                "win" in os -> File(appData.orNull ?: throw GradleException("APPDATA is not set: pass -PlocalIdePluginsDir=<the IDE's plugins directory>"), "JetBrains")
+                else -> File(userHome.get(), ".local/share/JetBrains")
+            }
+            val versionPattern = Regex("""PhpStorm(\d{4})\.(\d+)""")
+            val newest = jetBrainsDir.listFiles().orEmpty()
+                .mapNotNull { dir -> versionPattern.matchEntire(dir.name)?.let { dir to (it.groupValues[1].toInt() * 100 + it.groupValues[2].toInt()) } }
+                .maxByOrNull { it.second }?.first
+                ?: throw GradleException(
+                    "No PhpStorm configuration directory found in $jetBrainsDir. " +
+                        "Pass -PlocalIdePluginsDir=<the IDE's plugins directory>, e.g. .../JetBrains/PhpStorm2026.3/plugins"
+                )
+            File(newest, "plugins")
+        }.canonicalFile
+
+        // Safety: only ever replace this plugin's own folder inside a plugins directory
+        if (pluginsDir.name != "plugins") {
+            throw GradleException("$pluginsDir is not an IDE plugins directory (its name must be \"plugins\")")
+        }
+        val target = File(pluginsDir, pluginDirName).canonicalFile
+        if (target.parentFile != pluginsDir || target.name != pluginDirName) {
+            throw GradleException("Refusing to replace $target: it is not $pluginDirName directly inside $pluginsDir")
+        }
+
+        // Do not swap the files of a plugin that a running IDE has loaded
+        val runningIde = ProcessHandle.allProcesses()
+            .map { it.info().command().orElse("") }
+            .filter { command ->
+                val path = command.replace('\\', '/').lowercase()
+                "/.gradle/" !in path && (
+                    path.endsWith("phpstorm.app/contents/macos/phpstorm") ||
+                        path.endsWith("/bin/phpstorm") || path.endsWith("/bin/phpstorm.sh") ||
+                        path.endsWith("/bin/phpstorm64.exe") || path.endsWith("/bin/phpstorm.exe")
+                    )
+            }
+            .findFirst().orElse(null)
+        if (runningIde != null && !installWhileRunning.get()) {
+            throw GradleException(
+                "PhpStorm is running ($runningIde). Close it and run this task again, " +
+                    "or pass -PinstallWhileRunning=true to install anyway and restart PhpStorm afterwards."
+            )
+        }
+
+        pluginsDir.mkdirs()
+        services.files.delete { delete(target) }
+        services.files.copy {
+            from(services.archives.zipTree(pluginZip.get().asFile))
+            into(pluginsDir)
+        }
+        if (!File(target, "lib").isDirectory) {
+            throw GradleException("Installing failed: $target/lib is missing after unpacking ${pluginZip.get().asFile}")
+        }
+        logger.lifecycle("Installed $pluginDirName $pluginVersion into $target")
+        logger.lifecycle(if (runningIde != null) "Restart PhpStorm to load it." else "Start PhpStorm to use it.")
+    }
+}
