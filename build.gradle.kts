@@ -23,15 +23,16 @@ repositories {
 }
 
 dependencies {
-    // Eclipse Layout Kernel for graph layout
-    implementation("org.eclipse.elk:org.eclipse.elk.core:0.11.0")
-    implementation("org.eclipse.elk:org.eclipse.elk.alg.layered:0.11.0")
+    // Eclipse Layout Kernel for graph layout (both artifacts must have the same version)
+    val elkVersion = "0.12.2"
+    implementation("org.eclipse.elk:org.eclipse.elk.core:$elkVersion")
+    implementation("org.eclipse.elk:org.eclipse.elk.alg.layered:$elkVersion")
 
     // YAML parsing for config files
-    implementation("org.yaml:snakeyaml:2.2")
+    implementation("org.yaml:snakeyaml:2.7")
 
     // JSON parsing
-    implementation("org.json:json:20240303")
+    implementation("org.json:json:20260814")
 
     // Test dependencies
     testImplementation("org.jetbrains.kotlin:kotlin-test")
