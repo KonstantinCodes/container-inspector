@@ -28,7 +28,7 @@ dependencies {
     implementation("org.eclipse.elk:org.eclipse.elk.alg.layered:0.11.0")
 
     // YAML parsing for config files
-    implementation("org.yaml:snakeyaml:2.2")
+    implementation("org.yaml:snakeyaml:2.7")
 
     // JSON parsing
     implementation("org.json:json:20240303")
