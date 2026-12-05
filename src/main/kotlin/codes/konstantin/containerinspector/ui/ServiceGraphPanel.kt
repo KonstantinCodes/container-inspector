@@ -419,11 +419,7 @@ class ServiceGraphPanel(
             val banner = InlineBanner(notice.text, status).showCloseButton(false)
             banner.addAction(notice.actionText) { layOutAnyway(notice) }
             if (notice.suggestMoreMemory) {
-                ActionManager.getInstance().getAction(CHANGE_MEMORY_ACTION_ID)?.let { action ->
-                    banner.addAction("Change memory settings") {
-                        ActionManager.getInstance().tryToExecute(action, null, this, ActionPlaces.UNKNOWN, true)
-                    }
-                }
+                banner.addAction("Change memory settings") { openMemorySettings() }
             }
             banner.addAction("Layout limits settings") {
                 ShowSettingsUtil.getInstance().showSettingsDialog(project, SymfonyContainerConfigurable::class.java)
@@ -435,6 +431,33 @@ class ServiceGraphPanel(
         layoutBannerHolder.isVisible = notice != null
         layoutBannerHolder.revalidate()
         layoutBannerHolder.repaint()
+    }
+
+    /**
+     * Open Help | Change Memory Settings. The platform disables that action when the IDE has no
+     * user .vmoptions file to write to (for example when it was started from Gradle's runIde task),
+     * so explain where the heap is set instead of doing nothing.
+     */
+    private fun openMemorySettings() {
+        val action = ActionManager.getInstance().getAction(CHANGE_MEMORY_ACTION_ID)
+        if (action == null) {
+            showMemorySettingsUnavailable()
+            return
+        }
+        ActionManager.getInstance()
+            .tryToExecute(action, null, this, ActionPlaces.UNKNOWN, true)
+            .doWhenRejected(Runnable { showMemorySettingsUnavailable() })
+    }
+
+    private fun showMemorySettingsUnavailable() {
+        com.intellij.notification.NotificationGroupManager.getInstance()
+            .getNotificationGroup("Container Inspector for Symfony")
+            .createNotification(
+                "Memory settings",
+                LayoutNotice.memorySettingsUnavailableText(LayoutMemoryGuard.maxHeapBytes()),
+                com.intellij.notification.NotificationType.INFORMATION
+            )
+            .notify(project)
     }
 
     /**

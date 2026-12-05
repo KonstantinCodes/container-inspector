@@ -74,4 +74,16 @@ data class LayoutNotice(val kind: Kind, val check: LayoutMemoryGuard.Check) {
             lines += "Or show fewer services: hide vendor or single services, minify services in the configuration, or select a service and turn on focus mode."
             return lines.joinToString(" ")
         }
+
+    companion object {
+        /**
+         * Shown when Help | Change Memory Settings is not available in this IDE run
+         */
+        fun memorySettingsUnavailableText(maxHeapBytes: Long): String =
+            "Change Memory Settings is not available in this IDE run, usually because the IDE was not started " +
+                "from its installed launcher (for example from Gradle's runIde task). The IDE's heap is currently " +
+                "${megabytes(maxHeapBytes)}. Raise it with the -Xmx option: in the IDE's .vmoptions file, " +
+                "in JetBrains Toolbox (the IDE's settings, Configuration, Maximum heap size), or for runIde " +
+                "with jvmArgs(\"-Xmx4g\") in build.gradle.kts. Then restart the IDE."
+    }
 }

@@ -66,4 +66,12 @@ class LayoutNoticeTest {
         // Still the user's decision
         assertEquals("Raise limits to 21,000 services / 65,000 dependencies and lay out", notice.actionText)
     }
+
+    @Test
+    fun whenMemorySettingsAreUnavailableTheTextSaysWhereTheHeapIsSet() {
+        val text = LayoutNotice.memorySettingsUnavailableText(2048 * mb)
+        assertTrue("2,048 MB" in text, text)
+        assertTrue("-Xmx" in text, text)
+        assertTrue(".vmoptions" in text, text)
+    }
 }
