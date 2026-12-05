@@ -17,6 +17,10 @@ Container Inspector parses your compiled Symfony container XML file (typically f
 
 Perfect for understanding complex service relationships, debugging DI issues, and onboarding new team members to your Symfony application architecture.
 
+## Development
+
+[`sample-apps/`](sample-apps/README.md) holds Symfony apps for testing the plugin by hand, from a tiny baseline to a 29,000-service container and a set of edge cases. Run `sample-apps/setup.sh` to build them, then open one in the sandbox IDE started by the **Run IDE** run configuration. They are not included in the built plugin.
+
 ## Symfony
 
 This plugin is not affiliated with, approved, sponsored or endorsed by the Symfony project. Symfony is a trademark of Symfony SAS.

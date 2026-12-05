@@ -1,0 +1,32 @@
+configs:
+  - name: "Default"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: false
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups:
+      - name: "Straight chain (250 deep)"
+        classNameRegex:
+          - "^App\\\\Chain\\\\Straight\\\\"
+      - name: "Branched chain (300 deep)"
+        classNameRegex:
+          - "^App\\\\Chain\\\\Branched\\\\"
+      - name: "Hub (2,000 consumers)"
+        classNameRegex:
+          - "^App\\\\Hub\\\\"
+      - name: "Fan-out (500 leaves)"
+        classNameRegex:
+          - "^App\\\\FanOut\\\\"
+      - name: "Lattice (30x30)"
+        classNameRegex:
+          - "^App\\\\Lattice\\\\"
+  - name: "No groups"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: true
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups: []

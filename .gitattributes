@@ -1,0 +1,3 @@
+# The sample Symfony apps are test material, not part of the plugin:
+# keep them out of GitHub's language statistics so the repo shows as Kotlin.
+sample-apps/** linguist-vendored

@@ -1,10 +1,18 @@
 plugins {
     id("org.jetbrains.kotlin.jvm") version "2.5.0"
     id("org.jetbrains.intellij.platform") version "2.20.1"
+    idea
 }
 
 group = "codes.konstantin"
 version = "2.0.0"
+
+// The sample Symfony apps hold a lot of PHP (vendor/, generated classes): keep IDEA from indexing them.
+idea {
+    module {
+        excludeDirs.add(file("sample-apps"))
+    }
+}
 
 repositories {
     mavenCentral()

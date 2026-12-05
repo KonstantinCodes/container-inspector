@@ -1,0 +1,223 @@
+# yaml-language-server: $schema=../vendor/symfony/dependency-injection/Loader/schema/services.schema.json
+
+# Edge cases for the Container Inspector sample apps. Classes are written by bin/generate.php.
+
+parameters:
+    app.features: ['search', 'export', 'beta']
+    env(WORKER_COUNT): '4'
+    env(SMTP_DSN): 'smtp://localhost:25'
+
+services:
+    _defaults:
+        autowire: true
+        autoconfigure: true
+        bind:
+            string $dsn: '%env(SMTP_DSN)%'
+
+    App\:
+        resource: '../src/'
+        exclude:
+            - '../src/Excluded/'
+            - '../src/Kernel.php'
+
+    # --- Decorators -------------------------------------------------------------------------
+    # SmtpMailer is decorated four times through #[AsDecorator] (priorities 40..10).
+    App\Mailer\SmtpMailer:
+        public: true
+
+    App\Mailer\Newsletter:
+        public: true
+
+    # A "stack": Trim -> Upper -> Plain, built from inline definitions
+    app.formatter_stack:
+        public: true
+        stack:
+            - class: App\Formatter\TrimFormatter
+              arguments: ['@.inner']
+            - class: App\Formatter\UpperFormatter
+              arguments: ['@.inner']
+            - class: App\Formatter\PlainFormatter
+
+    App\Formatter\UpperFormatter:
+        arguments: ['@App\Formatter\PlainFormatter']
+    App\Formatter\TrimFormatter:
+        arguments: ['@App\Formatter\PlainFormatter']
+    App\Formatter\FormatterInterface: '@App\Formatter\PlainFormatter'
+
+    # --- Aliases ----------------------------------------------------------------------------
+    App\Mailer\MailerInterface: '@App\Mailer\SmtpMailer'
+    app.mailer:
+        alias: App\Mailer\MailerInterface      # alias -> alias -> service
+        public: true
+    app.mailer.default:
+        alias: app.mailer                       # alias -> alias -> alias -> service
+        public: true
+    app.mailer.legacy:
+        alias: app.mailer
+        public: true
+        deprecated:
+            package: 'app/edge-cases'
+            version: '2.0'
+            message: 'The "%alias_id%" alias is deprecated, use "app.mailer" instead.'
+
+    # --- Factories --------------------------------------------------------------------------
+    app.connection.static_factory:
+        class: App\Factory\Connection
+        factory: ['App\Factory\ConnectionFactory', 'createStatic']
+        arguments: ['sqlite:///static.db']
+        public: true
+    app.connection.service_factory:
+        class: App\Factory\Connection
+        factory: ['@App\Factory\ConnectionFactory', 'create']
+        arguments: ['sqlite:///service.db']
+        public: true
+    app.connection.invokable_factory:
+        class: App\Factory\Connection
+        factory: '@App\Factory\ConnectionFactory'
+        public: true
+    App\Factory\Connection:
+        factory: ['@App\Factory\ConnectionFactory', 'create']
+        arguments: ['sqlite:///default.db']
+
+    # --- Tagged iterators and locators ------------------------------------------------------
+    App\Rule\RuleEngine: { public: true }
+    App\Rule\RuleLocator: { public: true }
+    App\Rule\ExplicitLocatorUser: { public: true }
+    App\Rule\RuleSubscriber:
+        public: true
+        tags: ['container.service_subscriber']
+    App\Rule\ManualIteratorUser:
+        public: true
+        arguments:
+            $rules: !iterator ['@App\Rule\EmailRule', '@App\Rule\RegexRule']
+            $emailRuleClosure: !service_closure '@App\Rule\EmailRule'
+    app.rules.by_index:
+        class: App\Rule\RuleEngine
+        public: true
+        arguments: [!tagged_iterator { tag: 'app.rule', index_by: 'key', default_priority_method: ~ }]
+    app.rule.custom_tag_attributes:
+        class: App\Rule\NotBlankRule
+        public: true
+        tags:
+            - { name: 'app.rule', priority: 99, key: 'custom', group: 'validation', strict: true }
+            # Produces invalid container XML: Symfony writes the attribute name unescaped
+            # (<tag ... attribute with spaces="value"/>). The plugin repairs it and shows a warning.
+            - { name: 'app.rule.broken_xml', 'attribute with spaces': 'value' }
+            - { name: 'app.audit', channel: 'security', level: 'critical' }
+            - 'app.marker'
+
+    # --- Lazy services ----------------------------------------------------------------------
+    App\Lazy\HeavyService:
+        lazy: true
+    App\Lazy\HeavyServiceUser: { public: true }
+
+    # --- Abstract parent definitions --------------------------------------------------------
+    app.repository.base:
+        abstract: true
+        class: App\Repository\BaseRepository
+        autowire: false
+        autoconfigure: false
+        arguments: ['@App\Factory\Connection', 'undefined']
+    App\Repository\UserRepository:
+        parent: app.repository.base
+        autowire: false
+        autoconfigure: false
+        public: true
+        arguments:
+            index_1: 'users'
+    App\Repository\OrderRepository:
+        parent: app.repository.base
+        autowire: false
+        autoconfigure: false
+        public: true
+        arguments:
+            index_1: 'orders'
+    App\Repository\BaseRepository: ~
+
+    # --- Synthetic --------------------------------------------------------------------------
+    App\Synthetic\ExternalClient:
+        synthetic: true
+        public: true
+    App\Synthetic\ExternalClientUser: { public: true }
+
+    # --- Circular references ----------------------------------------------------------------
+    App\Circular\Alpha: { public: true }
+    App\Circular\Beta:
+        calls:
+            - setAlpha: ['@App\Circular\Alpha']
+    App\Circular\Gamma: { public: true }
+    App\Circular\Delta:
+        lazy: true
+
+    # --- Non-shared -------------------------------------------------------------------------
+    App\NonShared\RequestIdGenerator:
+        shared: false
+    App\NonShared\UserA: { public: true }
+    App\NonShared\UserB: { public: true }
+
+    # --- Parameters and env vars ------------------------------------------------------------
+    App\Config\AppSettings:
+        public: true
+        arguments:
+            $secret: '%env(APP_SECRET)%'
+            $workers: '%env(int:WORKER_COUNT)%'
+            $projectDir: '%kernel.project_dir%'
+            $features: '%app.features%'
+            $debug: '%kernel.debug%'
+
+    # --- Inlined private service (nested <service> element in the XML) ----------------------
+    App\Inline\InlineConsumer: { public: true }
+
+    # --- Deprecated service -----------------------------------------------------------------
+    App\Deprecated\LegacyGateway:
+        public: true
+        deprecated:
+            package: 'app/edge-cases'
+            version: '1.5'
+            message: 'The "%service_id%" service is deprecated.'
+
+    # --- Class does not exist (allowed for synthetic services: the app sets them at runtime) -
+    # Symfony rejects missing classes on regular services, so the class-less "ghost" is synthetic.
+    app.ghost_service:
+        class: App\Ghost\ClassThatDoesNotExist
+        synthetic: true
+        public: true
+    app.ghost_consumer:
+        class: App\Factory\Connection
+        autowire: false
+        autoconfigure: false
+        public: true
+        arguments: ['@app.ghost_service']
+
+    # --- Service ids that are not class names, with unusual characters ----------------------
+    app.weird-id_with.dashes-and_underscores:
+        class: App\Factory\Connection
+        arguments: ['weird']
+        public: true
+    'app.ünïcødé.sérvïcé':
+        class: App\Factory\Connection
+        arguments: ['unicode']
+        public: true
+    'app.emoji.🚀':
+        class: App\Factory\Connection
+        arguments: ['emoji']
+        public: true
+    'app/with:colons/and/slashes':
+        class: App\Factory\Connection
+        arguments: ['slashes']
+        public: true
+    'App\Looks\Like\A\ClassName\ButIsNot':
+        class: App\Factory\Connection
+        arguments: ['fake class id']
+        public: true
+    app.this_is_a_very_long_service_id_that_goes_on_and_on_to_test_how_the_container_inspector_renders_extremely_long_identifiers_in_nodes_search_results_and_tooltips_without_breaking_the_layout_or_making_the_ui_unusable_for_anyone_trying_to_read_it_0123456789:
+        class: App\Factory\Connection
+        arguments: ['long id']
+        public: true
+    App\Very\Deeply\Nested\Name\Space\That\Goes\On\And\On\For\A\While\ExtremelyLongServiceClassNameThatKeepsGoingToTestTruncationAndWrappingInTheGraphNodesOfTheInspector:
+        public: true
+
+    # --- Vendor class under an app id -------------------------------------------------------
+    app.vendor_class_under_app_id:
+        class: Symfony\Component\Filesystem\Filesystem
+        public: true

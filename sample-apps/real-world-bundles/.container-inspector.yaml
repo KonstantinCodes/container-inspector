@@ -1,0 +1,35 @@
+configs:
+  - name: "Default"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: false
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups:
+      - name: "Doctrine"
+        serviceIdRegex:
+          - "^doctrine"
+      - name: "API Platform"
+        serviceIdRegex:
+          - "^api_platform"
+      - name: "Security"
+        serviceIdRegex:
+          - "^security"
+      - name: "Messenger"
+        serviceIdRegex:
+          - "^messenger"
+      - name: "Twig"
+        serviceIdRegex:
+          - "^twig"
+      - name: "App"
+        classNameRegex:
+          - "^App\\\\"
+  - name: "App focus (vendor minified)"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: true
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups: []

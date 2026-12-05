@@ -1,0 +1,21 @@
+# Each app also has its own Symfony .gitignore (vendor/, var/, .env.local, ...).
+# These are repeated here so nothing large slips in if an app's file is missing.
+/*/vendor/
+/*/var/
+/*/.env.local
+/*/.env.*.local
+/*/public/bundles/
+/*/public/assets/
+/*/assets/vendor/
+
+# Classes written by bin/generate.php (thousands of files). Run ./setup.sh to recreate them.
+/small-baseline/src/Module/
+/small-baseline/src/Shared/
+/large-flat/src/Module/
+/large-flat/src/Shared/
+/huge/src/Module/
+/huge/src/Shared/
+/deep-chains/src/Chain/
+/deep-chains/src/Hub/
+/deep-chains/src/FanOut/
+/deep-chains/src/Lattice/

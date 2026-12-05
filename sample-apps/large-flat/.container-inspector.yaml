@@ -1,0 +1,173 @@
+configs:
+  - name: "Default"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: false
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups:
+      - name: "Shared"
+        classNameRegex:
+          - "^App\\\\Shared\\\\"
+      - name: "Analytics"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics\\\\"
+      - name: "Auth"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth\\\\"
+      - name: "Billing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing\\\\"
+      - name: "Catalog"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog\\\\"
+      - name: "Compliance"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance\\\\"
+      - name: "Inventory"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory\\\\"
+      - name: "Localization"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization\\\\"
+      - name: "Loyalty"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty\\\\"
+      - name: "Marketing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing\\\\"
+      - name: "Media"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media\\\\"
+      - name: "Notifications"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications\\\\"
+      - name: "Orders"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders\\\\"
+      - name: "Payments"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments\\\\"
+      - name: "Pricing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing\\\\"
+      - name: "Recommendations"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations\\\\"
+      - name: "Reporting"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting\\\\"
+      - name: "Returns"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns\\\\"
+      - name: "Reviews"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews\\\\"
+      - name: "Search"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search\\\\"
+      - name: "Shipping"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping\\\\"
+      - name: "Suppliers"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers\\\\"
+      - name: "Support"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support\\\\"
+      - name: "Tax"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax\\\\"
+      - name: "Users"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users\\\\"
+      - name: "Warehouse"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse\\\\"
+  - name: "App only (vendor minified)"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: true
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups:
+      - name: "Shared"
+        classNameRegex:
+          - "^App\\\\Shared\\\\"
+      - name: "Analytics"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics\\\\"
+      - name: "Auth"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth\\\\"
+      - name: "Billing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing\\\\"
+      - name: "Catalog"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog\\\\"
+      - name: "Compliance"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance\\\\"
+      - name: "Inventory"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory\\\\"
+      - name: "Localization"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization\\\\"
+      - name: "Loyalty"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty\\\\"
+      - name: "Marketing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing\\\\"
+      - name: "Media"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media\\\\"
+      - name: "Notifications"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications\\\\"
+      - name: "Orders"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders\\\\"
+      - name: "Payments"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments\\\\"
+      - name: "Pricing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing\\\\"
+      - name: "Recommendations"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations\\\\"
+      - name: "Reporting"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting\\\\"
+      - name: "Returns"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns\\\\"
+      - name: "Reviews"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews\\\\"
+      - name: "Search"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search\\\\"
+      - name: "Shipping"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping\\\\"
+      - name: "Suppliers"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers\\\\"
+      - name: "Support"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support\\\\"
+      - name: "Tax"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax\\\\"
+      - name: "Users"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users\\\\"
+      - name: "Warehouse"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse\\\\"

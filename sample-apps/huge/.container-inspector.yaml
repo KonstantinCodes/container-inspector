@@ -1,0 +1,623 @@
+configs:
+  - name: "Default"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: false
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups:
+      - name: "Shared"
+        classNameRegex:
+          - "^App\\\\Shared\\\\"
+      - name: "Analytics"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics\\\\"
+      - name: "Analytics1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics1\\\\"
+      - name: "Analytics2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics2\\\\"
+      - name: "Analytics3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics3\\\\"
+      - name: "Auth"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth\\\\"
+      - name: "Auth1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth1\\\\"
+      - name: "Auth2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth2\\\\"
+      - name: "Auth3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth3\\\\"
+      - name: "Billing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing\\\\"
+      - name: "Billing1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing1\\\\"
+      - name: "Billing2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing2\\\\"
+      - name: "Billing3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing3\\\\"
+      - name: "Catalog"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog\\\\"
+      - name: "Catalog1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog1\\\\"
+      - name: "Catalog2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog2\\\\"
+      - name: "Catalog3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog3\\\\"
+      - name: "Compliance"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance\\\\"
+      - name: "Compliance1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance1\\\\"
+      - name: "Compliance2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance2\\\\"
+      - name: "Compliance3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance3\\\\"
+      - name: "Inventory"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory\\\\"
+      - name: "Inventory1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory1\\\\"
+      - name: "Inventory2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory2\\\\"
+      - name: "Inventory3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory3\\\\"
+      - name: "Localization"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization\\\\"
+      - name: "Localization1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization1\\\\"
+      - name: "Localization2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization2\\\\"
+      - name: "Localization3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization3\\\\"
+      - name: "Loyalty"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty\\\\"
+      - name: "Loyalty1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty1\\\\"
+      - name: "Loyalty2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty2\\\\"
+      - name: "Loyalty3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty3\\\\"
+      - name: "Marketing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing\\\\"
+      - name: "Marketing1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing1\\\\"
+      - name: "Marketing2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing2\\\\"
+      - name: "Marketing3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing3\\\\"
+      - name: "Media"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media\\\\"
+      - name: "Media1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media1\\\\"
+      - name: "Media2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media2\\\\"
+      - name: "Media3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media3\\\\"
+      - name: "Notifications"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications\\\\"
+      - name: "Notifications1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications1\\\\"
+      - name: "Notifications2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications2\\\\"
+      - name: "Notifications3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications3\\\\"
+      - name: "Orders"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders\\\\"
+      - name: "Orders1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders1\\\\"
+      - name: "Orders2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders2\\\\"
+      - name: "Orders3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders3\\\\"
+      - name: "Payments"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments\\\\"
+      - name: "Payments1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments1\\\\"
+      - name: "Payments2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments2\\\\"
+      - name: "Payments3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments3\\\\"
+      - name: "Pricing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing\\\\"
+      - name: "Pricing1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing1\\\\"
+      - name: "Pricing2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing2\\\\"
+      - name: "Pricing3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing3\\\\"
+      - name: "Recommendations"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations\\\\"
+      - name: "Recommendations1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations1\\\\"
+      - name: "Recommendations2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations2\\\\"
+      - name: "Recommendations3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations3\\\\"
+      - name: "Reporting"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting\\\\"
+      - name: "Reporting1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting1\\\\"
+      - name: "Reporting2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting2\\\\"
+      - name: "Reporting3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting3\\\\"
+      - name: "Returns"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns\\\\"
+      - name: "Returns1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns1\\\\"
+      - name: "Returns2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns2\\\\"
+      - name: "Returns3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns3\\\\"
+      - name: "Reviews"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews\\\\"
+      - name: "Reviews1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews1\\\\"
+      - name: "Reviews2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews2\\\\"
+      - name: "Reviews3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews3\\\\"
+      - name: "Search"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search\\\\"
+      - name: "Search1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search1\\\\"
+      - name: "Search2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search2\\\\"
+      - name: "Search3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search3\\\\"
+      - name: "Shipping"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping\\\\"
+      - name: "Shipping1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping1\\\\"
+      - name: "Shipping2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping2\\\\"
+      - name: "Shipping3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping3\\\\"
+      - name: "Suppliers"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers\\\\"
+      - name: "Suppliers1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers1\\\\"
+      - name: "Suppliers2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers2\\\\"
+      - name: "Suppliers3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers3\\\\"
+      - name: "Support"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support\\\\"
+      - name: "Support1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support1\\\\"
+      - name: "Support2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support2\\\\"
+      - name: "Support3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support3\\\\"
+      - name: "Tax"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax\\\\"
+      - name: "Tax1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax1\\\\"
+      - name: "Tax2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax2\\\\"
+      - name: "Tax3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax3\\\\"
+      - name: "Users"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users\\\\"
+      - name: "Users1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users1\\\\"
+      - name: "Users2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users2\\\\"
+      - name: "Users3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users3\\\\"
+      - name: "Warehouse"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse\\\\"
+      - name: "Warehouse1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse1\\\\"
+      - name: "Warehouse2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse2\\\\"
+      - name: "Warehouse3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse3\\\\"
+  - name: "App only (vendor minified)"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: true
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups:
+      - name: "Shared"
+        classNameRegex:
+          - "^App\\\\Shared\\\\"
+      - name: "Analytics"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics\\\\"
+      - name: "Analytics1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics1\\\\"
+      - name: "Analytics2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics2\\\\"
+      - name: "Analytics3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Analytics3\\\\"
+      - name: "Auth"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth\\\\"
+      - name: "Auth1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth1\\\\"
+      - name: "Auth2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth2\\\\"
+      - name: "Auth3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Auth3\\\\"
+      - name: "Billing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing\\\\"
+      - name: "Billing1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing1\\\\"
+      - name: "Billing2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing2\\\\"
+      - name: "Billing3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Billing3\\\\"
+      - name: "Catalog"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog\\\\"
+      - name: "Catalog1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog1\\\\"
+      - name: "Catalog2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog2\\\\"
+      - name: "Catalog3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog3\\\\"
+      - name: "Compliance"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance\\\\"
+      - name: "Compliance1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance1\\\\"
+      - name: "Compliance2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance2\\\\"
+      - name: "Compliance3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Compliance3\\\\"
+      - name: "Inventory"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory\\\\"
+      - name: "Inventory1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory1\\\\"
+      - name: "Inventory2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory2\\\\"
+      - name: "Inventory3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Inventory3\\\\"
+      - name: "Localization"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization\\\\"
+      - name: "Localization1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization1\\\\"
+      - name: "Localization2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization2\\\\"
+      - name: "Localization3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Localization3\\\\"
+      - name: "Loyalty"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty\\\\"
+      - name: "Loyalty1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty1\\\\"
+      - name: "Loyalty2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty2\\\\"
+      - name: "Loyalty3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Loyalty3\\\\"
+      - name: "Marketing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing\\\\"
+      - name: "Marketing1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing1\\\\"
+      - name: "Marketing2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing2\\\\"
+      - name: "Marketing3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Marketing3\\\\"
+      - name: "Media"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media\\\\"
+      - name: "Media1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media1\\\\"
+      - name: "Media2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media2\\\\"
+      - name: "Media3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Media3\\\\"
+      - name: "Notifications"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications\\\\"
+      - name: "Notifications1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications1\\\\"
+      - name: "Notifications2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications2\\\\"
+      - name: "Notifications3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Notifications3\\\\"
+      - name: "Orders"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders\\\\"
+      - name: "Orders1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders1\\\\"
+      - name: "Orders2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders2\\\\"
+      - name: "Orders3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders3\\\\"
+      - name: "Payments"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments\\\\"
+      - name: "Payments1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments1\\\\"
+      - name: "Payments2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments2\\\\"
+      - name: "Payments3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Payments3\\\\"
+      - name: "Pricing"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing\\\\"
+      - name: "Pricing1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing1\\\\"
+      - name: "Pricing2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing2\\\\"
+      - name: "Pricing3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Pricing3\\\\"
+      - name: "Recommendations"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations\\\\"
+      - name: "Recommendations1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations1\\\\"
+      - name: "Recommendations2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations2\\\\"
+      - name: "Recommendations3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Recommendations3\\\\"
+      - name: "Reporting"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting\\\\"
+      - name: "Reporting1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting1\\\\"
+      - name: "Reporting2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting2\\\\"
+      - name: "Reporting3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reporting3\\\\"
+      - name: "Returns"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns\\\\"
+      - name: "Returns1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns1\\\\"
+      - name: "Returns2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns2\\\\"
+      - name: "Returns3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Returns3\\\\"
+      - name: "Reviews"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews\\\\"
+      - name: "Reviews1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews1\\\\"
+      - name: "Reviews2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews2\\\\"
+      - name: "Reviews3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Reviews3\\\\"
+      - name: "Search"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search\\\\"
+      - name: "Search1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search1\\\\"
+      - name: "Search2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search2\\\\"
+      - name: "Search3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Search3\\\\"
+      - name: "Shipping"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping\\\\"
+      - name: "Shipping1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping1\\\\"
+      - name: "Shipping2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping2\\\\"
+      - name: "Shipping3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Shipping3\\\\"
+      - name: "Suppliers"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers\\\\"
+      - name: "Suppliers1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers1\\\\"
+      - name: "Suppliers2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers2\\\\"
+      - name: "Suppliers3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Suppliers3\\\\"
+      - name: "Support"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support\\\\"
+      - name: "Support1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support1\\\\"
+      - name: "Support2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support2\\\\"
+      - name: "Support3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Support3\\\\"
+      - name: "Tax"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax\\\\"
+      - name: "Tax1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax1\\\\"
+      - name: "Tax2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax2\\\\"
+      - name: "Tax3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Tax3\\\\"
+      - name: "Users"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users\\\\"
+      - name: "Users1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users1\\\\"
+      - name: "Users2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users2\\\\"
+      - name: "Users3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users3\\\\"
+      - name: "Warehouse"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse\\\\"
+      - name: "Warehouse1"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse1\\\\"
+      - name: "Warehouse2"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse2\\\\"
+      - name: "Warehouse3"
+        classNameRegex:
+          - "^App\\\\Module\\\\Warehouse3\\\\"

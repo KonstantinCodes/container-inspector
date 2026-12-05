@@ -1,0 +1,37 @@
+configs:
+  - name: "Default"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app[./].*"
+    minifyNonApp: false
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups:
+      - name: "Decorators"
+        classNameRegex:
+          - "^App\\\\(Mailer|Formatter)\\\\"
+      - name: "Factories"
+        classNameRegex:
+          - "^App\\\\Factory\\\\"
+      - name: "Tagged / locators"
+        classNameRegex:
+          - "^App\\\\Rule\\\\"
+      - name: "Circular"
+        classNameRegex:
+          - "^App\\\\Circular\\\\"
+      - name: "Odd ids"
+        serviceIdRegex:
+          - "^app\\.(weird|ünïcødé|emoji|this_is_a_very_long)"
+          - "^app/"
+          - "^App\\\\Looks\\\\"
+        serviceIds:
+          - "app.ghost_service"
+          - "app.ghost_consumer"
+  - name: "Vendor minified"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app[./].*"
+    minifyNonApp: true
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups: []

@@ -1,0 +1,41 @@
+configs:
+  - name: "Default"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: false
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups:
+      - name: "Shared"
+        classNameRegex:
+          - "^App\\\\Shared\\\\"
+      - name: "Catalog"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog\\\\"
+      - name: "Orders"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders\\\\"
+      - name: "Users"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users\\\\"
+  - name: "App only (vendor minified)"
+    compiledContainerXmlPath: "var/cache/dev/App_KernelDevDebugContainer.xml"
+    appClassNameRegex: "^App\\\\.*"
+    appServiceIdRegex: "^app\\..*"
+    minifyNonApp: true
+    minifyServiceIdRegex:
+      - "^\\..*"
+    groups:
+      - name: "Shared"
+        classNameRegex:
+          - "^App\\\\Shared\\\\"
+      - name: "Catalog"
+        classNameRegex:
+          - "^App\\\\Module\\\\Catalog\\\\"
+      - name: "Orders"
+        classNameRegex:
+          - "^App\\\\Module\\\\Orders\\\\"
+      - name: "Users"
+        classNameRegex:
+          - "^App\\\\Module\\\\Users\\\\"
