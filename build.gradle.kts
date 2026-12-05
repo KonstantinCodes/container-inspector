@@ -25,7 +25,7 @@ repositories {
 dependencies {
     // Eclipse Layout Kernel for graph layout
     implementation("org.eclipse.elk:org.eclipse.elk.core:0.11.0")
-    implementation("org.eclipse.elk:org.eclipse.elk.alg.layered:0.11.0")
+    implementation("org.eclipse.elk:org.eclipse.elk.alg.layered:0.12.2")
 
     // YAML parsing for config files
     implementation("org.yaml:snakeyaml:2.2")
