@@ -97,6 +97,7 @@ tasks {
                 <li><strong>Platform Update</strong> - Compatible with PhpStorm 2026.1 and newer, built against PhpStorm 2026.3</li>
                 <li><strong>Parser Fixes</strong> - Inline (anonymous) services no longer show up as a service without id, and a malformed tag attribute no longer prevents the container from loading</li>
                 <li><strong>Faster Layout</strong> - Large graphs are laid out much faster, in a cancellable background task, and the view starts on the graph</li>
+                <li><strong>Layout Limits</strong> - Views larger than the layout limits (6,000 services or 15,000 dependencies by default, adjustable in Settings | Tools | Container Inspector for Symfony), or whose layout may not fit in the IDE's memory, are shown as a grid with a banner offering to raise the limits and lay them out anyway. A layout that runs low on memory is stopped instead of breaking the IDE</li>
             </ul>
             <h3>1.2.1</h3>
             <ul>

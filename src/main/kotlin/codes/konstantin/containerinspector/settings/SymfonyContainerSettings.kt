@@ -3,6 +3,7 @@ package codes.konstantin.containerinspector.settings
 import com.intellij.openapi.components.*
 import com.intellij.openapi.project.Project
 import com.intellij.util.xmlb.XmlSerializerUtil
+import codes.konstantin.containerinspector.layout.LayoutMemoryGuard
 import codes.konstantin.containerinspector.model.Config
 import codes.konstantin.containerinspector.model.ServiceGroup
 import org.json.JSONArray
@@ -38,6 +39,17 @@ class SymfonyContainerSettings() : PersistentStateComponent<SymfonyContainerSett
     var traceOnActive: Boolean = true
     var focusMode: Boolean = false
     var linkWithEditor: Boolean = false
+
+    // Graph layout limits: larger views are shown as a grid until the user raises them
+    var layoutMaxServices: Int = LayoutMemoryGuard.DEFAULT_MAX_SERVICES
+    var layoutMaxDependencies: Int = LayoutMemoryGuard.DEFAULT_MAX_DEPENDENCIES
+
+    fun layoutLimits(): LayoutMemoryGuard.Limits = LayoutMemoryGuard.Limits(layoutMaxServices, layoutMaxDependencies)
+
+    fun updateLayoutLimits(limits: LayoutMemoryGuard.Limits) {
+        layoutMaxServices = limits.maxServices
+        layoutMaxDependencies = limits.maxDependencies
+    }
 
     // Coverage display options
     var showCoverage: Boolean = true

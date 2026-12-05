@@ -1,9 +1,12 @@
 package codes.konstantin.containerinspector.settings
 
+import codes.konstantin.containerinspector.layout.LayoutMemoryGuard
 import com.intellij.openapi.options.Configurable
 import com.intellij.openapi.project.Project
 import com.intellij.ui.dsl.builder.*
 import javax.swing.JComponent
+
+private val LIMIT_RANGE = 100..10_000_000
 
 class SymfonyContainerConfigurable(private val project: Project) : Configurable {
 
@@ -11,6 +14,8 @@ class SymfonyContainerConfigurable(private val project: Project) : Configurable 
     private var hideVendorValue = false
     private var namespaceFilterValue = ""
     private var caseSensitiveValue = false
+    private var maxServicesValue = LayoutMemoryGuard.DEFAULT_MAX_SERVICES
+    private var maxDependenciesValue = LayoutMemoryGuard.DEFAULT_MAX_DEPENDENCIES
 
     override fun getDisplayName(): String {
         return "Container Inspector for Symfony"
@@ -24,6 +29,8 @@ class SymfonyContainerConfigurable(private val project: Project) : Configurable 
         hideVendorValue = settings.hideVendorServicesByDefault
         namespaceFilterValue = settings.namespaceFilter
         caseSensitiveValue = settings.caseSensitiveSearch
+        maxServicesValue = settings.layoutMaxServices
+        maxDependenciesValue = settings.layoutMaxDependencies
 
         return panel {
             group("General Settings") {
@@ -46,6 +53,24 @@ class SymfonyContainerConfigurable(private val project: Project) : Configurable 
                 }
             }
 
+            group("Graph Layout") {
+                row("Maximum services:") {
+                    intTextField(LIMIT_RANGE, keyboardStep = LayoutMemoryGuard.SERVICES_STEP)
+                        .bindIntText(::maxServicesValue)
+                }
+                row("Maximum dependencies:") {
+                    intTextField(LIMIT_RANGE, keyboardStep = LayoutMemoryGuard.DEPENDENCIES_STEP)
+                        .bindIntText(::maxDependenciesValue)
+                        .comment(
+                            "Larger views are shown as a simple grid, with an option to lay them out anyway. " +
+                                "Defaults: ${LayoutMemoryGuard.count(LayoutMemoryGuard.DEFAULT_MAX_SERVICES)} services, " +
+                                "${LayoutMemoryGuard.count(LayoutMemoryGuard.DEFAULT_MAX_DEPENDENCIES)} dependencies. " +
+                                "Large layouts need a lot of the IDE's memory (about 1 GB for 6,000 services); " +
+                                "a layout that runs low on memory is stopped and shown as a grid."
+                        )
+                }
+            }
+
             group("Filters") {
                 row("Namespace filter:") {
                     textField()
@@ -62,7 +87,9 @@ class SymfonyContainerConfigurable(private val project: Project) : Configurable 
         return depthValue != settings.defaultExpansionDepth ||
                 hideVendorValue != settings.hideVendorServicesByDefault ||
                 namespaceFilterValue != settings.namespaceFilter ||
-                caseSensitiveValue != settings.caseSensitiveSearch
+                caseSensitiveValue != settings.caseSensitiveSearch ||
+                maxServicesValue != settings.layoutMaxServices ||
+                maxDependenciesValue != settings.layoutMaxDependencies
     }
 
     override fun apply() {
@@ -71,6 +98,8 @@ class SymfonyContainerConfigurable(private val project: Project) : Configurable 
         settings.hideVendorServicesByDefault = hideVendorValue
         settings.namespaceFilter = namespaceFilterValue
         settings.caseSensitiveSearch = caseSensitiveValue
+        settings.layoutMaxServices = maxServicesValue
+        settings.layoutMaxDependencies = maxDependenciesValue
     }
 
     override fun reset() {
@@ -79,5 +108,7 @@ class SymfonyContainerConfigurable(private val project: Project) : Configurable 
         hideVendorValue = settings.hideVendorServicesByDefault
         namespaceFilterValue = settings.namespaceFilter
         caseSensitiveValue = settings.caseSensitiveSearch
+        maxServicesValue = settings.layoutMaxServices
+        maxDependenciesValue = settings.layoutMaxDependencies
     }
 }

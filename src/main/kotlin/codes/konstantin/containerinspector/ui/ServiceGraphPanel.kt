@@ -21,11 +21,16 @@ import com.intellij.util.ui.JBUI
 import codes.konstantin.containerinspector.layout.ElkLayoutAdapter
 import codes.konstantin.containerinspector.layout.GraphBounds
 import codes.konstantin.containerinspector.layout.LayoutMemoryGuard
+import codes.konstantin.containerinspector.layout.LayoutNotice
 import codes.konstantin.containerinspector.model.ServiceDefinition
 import codes.konstantin.containerinspector.model.ServiceGraph
 import codes.konstantin.containerinspector.model.ServiceGroup
 import codes.konstantin.containerinspector.service.CoverageService
+import codes.konstantin.containerinspector.settings.SymfonyContainerConfigurable
 import codes.konstantin.containerinspector.settings.SymfonyContainerSettings
+import com.intellij.openapi.options.ShowSettingsUtil
+import com.intellij.ui.EditorNotificationPanel
+import com.intellij.ui.InlineBanner
 import java.awt.*
 import java.awt.event.*
 import java.awt.geom.Line2D
@@ -36,6 +41,9 @@ import kotlin.math.min
 import kotlin.math.sqrt
 
 private val LOG = Logger.getInstance(ServiceGraphPanel::class.java)
+
+/** Help | Change Memory Settings */
+private const val CHANGE_MEMORY_ACTION_ID = "performancePlugin.ShowMemoryDialogAction"
 
 /**
  * Visual graph panel showing service dependencies as a node-link diagram
@@ -50,6 +58,12 @@ class ServiceGraphPanel(
     private val settings = codes.konstantin.containerinspector.settings.SymfonyContainerSettings.getInstance(project)
     private val coverageService = CoverageService.getInstance(project)
     private val graphCanvas = GraphCanvas()
+
+    /** Shows why the view is a grid instead of the hierarchical layout, with a way to lay it out anyway */
+    private val layoutBannerHolder = JPanel(BorderLayout()).apply {
+        border = JBUI.Borders.empty(0, 5, 4, 5)
+        isVisible = false
+    }
     private val scrollPane = JBScrollPane(graphCanvas).apply {
         // Hide tooltip when scrolling
         viewport.addChangeListener {
@@ -389,7 +403,50 @@ class ServiceGraphPanel(
         nextButton.isEnabled = false
 
         add(topPanel, BorderLayout.NORTH)
-        add(scrollPane, BorderLayout.CENTER)
+        add(JPanel(BorderLayout()).apply {
+            add(layoutBannerHolder, BorderLayout.NORTH)
+            add(scrollPane, BorderLayout.CENTER)
+        }, BorderLayout.CENTER)
+    }
+
+    /**
+     * Show or hide the banner about a view that is shown as a grid (runs on the EDT)
+     */
+    private fun showLayoutNotice(notice: LayoutNotice?) {
+        layoutBannerHolder.removeAll()
+        if (notice != null) {
+            val status = if (notice.suggestMoreMemory) EditorNotificationPanel.Status.Warning else EditorNotificationPanel.Status.Info
+            val banner = InlineBanner(notice.text, status).showCloseButton(false)
+            banner.addAction(notice.actionText) { layOutAnyway(notice) }
+            if (notice.suggestMoreMemory) {
+                ActionManager.getInstance().getAction(CHANGE_MEMORY_ACTION_ID)?.let { action ->
+                    banner.addAction("Change memory settings") {
+                        ActionManager.getInstance().tryToExecute(action, null, this, ActionPlaces.UNKNOWN, true)
+                    }
+                }
+            }
+            banner.addAction("Layout limits settings") {
+                ShowSettingsUtil.getInstance().showSettingsDialog(project, SymfonyContainerConfigurable::class.java)
+                // The limits may have changed
+                graphCanvas.currentGraph?.let { graphCanvas.setGraph(it) }
+            }
+            layoutBannerHolder.add(banner, BorderLayout.CENTER)
+        }
+        layoutBannerHolder.isVisible = notice != null
+        layoutBannerHolder.revalidate()
+        layoutBannerHolder.repaint()
+    }
+
+    /**
+     * The user chose to lay out the current view although it is over the limits or may not fit in memory.
+     * The limits are raised to cover the view, and the memory pre-check is skipped for this attempt only;
+     * a layout that runs low on memory is still stopped.
+     */
+    private fun layOutAnyway(notice: LayoutNotice) {
+        if (notice.raisesLimits) {
+            settings.updateLayoutLimits(notice.check.raisedLimits)
+        }
+        graphCanvas.currentGraph?.let { graphCanvas.setGraph(it, layOutAnyway = true) }
     }
 
     private fun createVerticalSeparator(): JComponent {
@@ -1227,8 +1284,9 @@ class ServiceGraphPanel(
             }
         }
 
-        fun setGraph(graph: ServiceGraph) {
+        fun setGraph(graph: ServiceGraph, layOutAnyway: Boolean = false) {
             currentGraph = graph
+            showLayoutNotice(null)
 
             // Show loading state (while a layout is still running, "previous" is the last applied result)
             val previousNodes = if (isLoading) appliedNodes else nodes
@@ -1379,8 +1437,10 @@ class ServiceGraphPanel(
 
                     // Apply hierarchical layout with groups (heavy computation here)
                     indicator.checkCanceled()
-                    indicator.text = "Laying out ${layoutNodes.size} services"
-                    val layoutResult = computeHierarchicalLayout(groupAssignments, groups, layoutNodes, layoutEdges) {
+                    val seconds = LayoutMemoryGuard.estimateSeconds(layoutEdges.size)
+                    indicator.text = "Laying out ${LayoutMemoryGuard.count(layoutNodes.size)} services" +
+                        if (seconds >= 5) " (may take up to about $seconds s)" else ""
+                    val layoutResult = computeHierarchicalLayout(groupAssignments, groups, layoutNodes, layoutEdges, layOutAnyway) {
                         indicator.isCanceled || generation != layoutGeneration
                     }
 
@@ -1397,12 +1457,7 @@ class ServiceGraphPanel(
                         groupError = layoutResult.groupError
 
 
-                        layoutResult.notice?.let { notice ->
-                            com.intellij.notification.NotificationGroupManager.getInstance()
-                                .getNotificationGroup("Container Inspector for Symfony")
-                                .createNotification("Large container", notice, com.intellij.notification.NotificationType.INFORMATION)
-                                .notify(project)
-                        }
+                        showLayoutNotice(layoutResult.notice)
 
                         // Show notification if there's a group error
                         if (groupError != null) {
@@ -1549,6 +1604,7 @@ class ServiceGraphPanel(
             groups: List<ServiceGroup>,
             layoutNodes: List<Node>,
             layoutEdges: List<Edge>,
+            layOutAnyway: Boolean = false,
             isCancelled: () -> Boolean = { false }
         ): LayoutResult {
             if (layoutNodes.isEmpty()) {
@@ -1556,9 +1612,11 @@ class ServiceGraphPanel(
             }
 
             // ELK shares the IDE's heap, and running it out of memory breaks the whole IDE.
-            // Only start it when the estimated memory fits comfortably; otherwise show a grid.
-            LayoutMemoryGuard.refusalReason(layoutNodes.size, layoutEdges.size)?.let { reason ->
-                return gridFallback(layoutNodes, layoutEdges, groupAssignments, "it would need $reason")
+            // Only start it on its own when the view is within the user's limits and the estimated memory
+            // fits comfortably; otherwise show a grid and let the user decide.
+            val check = LayoutMemoryGuard.check(layoutNodes.size, layoutEdges.size, settings.layoutLimits())
+            if (!check.allowed && !layOutAnyway) {
+                return gridFallback(layoutNodes, layoutEdges, groupAssignments, LayoutNotice(LayoutNotice.Kind.NOT_STARTED, check))
             }
 
             val heapRanLow = java.util.concurrent.atomic.AtomicBoolean(false)
@@ -1649,17 +1707,16 @@ class ServiceGraphPanel(
             } catch (e: java.util.concurrent.CancellationException) {
                 if (!heapRanLow.get()) throw e
                 LOG.warn("Stopped the graph layout because the IDE's heap ran low (${layoutNodes.size} services, ${layoutEdges.size} dependencies)")
-                return gridFallback(layoutNodes, layoutEdges, groupAssignments, "the IDE's memory ran low while laying it out")
+                return gridFallback(layoutNodes, layoutEdges, groupAssignments, LayoutNotice(LayoutNotice.Kind.HEAP_RAN_LOW, check))
             } catch (e: OutOfMemoryError) {
                 // The partial ELK graph is unreachable once we are here, so it can be collected
                 LOG.warn("The graph layout ran out of memory (${layoutNodes.size} services, ${layoutEdges.size} dependencies)", e)
-                return gridFallback(layoutNodes, layoutEdges, groupAssignments, "the layout ran out of memory")
+                return gridFallback(layoutNodes, layoutEdges, groupAssignments, LayoutNotice(LayoutNotice.Kind.OUT_OF_MEMORY, check))
             } catch (e: Throwable) {
                 if (e is VirtualMachineError && e !is StackOverflowError) throw e
                 // Fallback to simple grid layout if ELK fails (including running out of stack)
                 LOG.warn("ELK layout failed, falling back to a grid layout", e)
-                applySimpleGridLayoutToNodes(layoutNodes)
-                return LayoutResult(layoutNodes, layoutEdges, emptyList(), groupAssignments.error)
+                return gridFallback(layoutNodes, layoutEdges, groupAssignments, LayoutNotice(LayoutNotice.Kind.FAILED, check))
             }
         }
 
@@ -1667,15 +1724,10 @@ class ServiceGraphPanel(
             layoutNodes: List<Node>,
             layoutEdges: List<Edge>,
             groupAssignments: GroupAssignmentResult,
-            why: String
+            notice: LayoutNotice
         ): LayoutResult {
             applySimpleGridLayoutToNodes(layoutNodes)
-            return LayoutResult(
-                layoutNodes, layoutEdges, emptyList(), groupAssignments.error,
-                notice = "${"%,d".format(layoutNodes.size)} services with ${"%,d".format(layoutEdges.size)} dependencies are shown as a simple grid " +
-                    "without groups, because $why. To see the hierarchy, show fewer services: hide vendor services, " +
-                    "hide single services, minify services in the configuration, or select a service and turn on focus mode."
-            )
+            return LayoutResult(layoutNodes, layoutEdges, emptyList(), groupAssignments.error, notice)
         }
 
         /**
@@ -2189,7 +2241,7 @@ class ServiceGraphPanel(
         val edges: List<Edge>,
         val groupBoxes: List<GroupBox>,
         val groupError: String?,
-        val notice: String? = null
+        val notice: LayoutNotice? = null
     )
 
     private data class Node(

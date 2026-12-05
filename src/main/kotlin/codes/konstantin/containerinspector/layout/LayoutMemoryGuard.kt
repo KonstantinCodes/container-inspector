@@ -1,9 +1,12 @@
 package codes.konstantin.containerinspector.layout
 
+import java.util.Locale
+
 /**
  * Keeps the ELK layout from exhausting the IDE's heap. The plugin shares the heap with the whole IDE
  * (2 GB by default), and an OutOfMemoryError there breaks unrelated IDE threads too, so the layout is
- * only started when its estimated memory fits comfortably, and aborted if the heap runs low anyway.
+ * only started on its own when the view is within the user's limits and its estimated memory fits
+ * comfortably, and aborted if the heap runs low anyway. The user can always decide to lay out a view anyway.
  */
 object LayoutMemoryGuard {
 
@@ -18,9 +21,13 @@ object LayoutMemoryGuard {
     /** Use at most this share of the free heap for the estimate (the estimate itself is about twice the measured need) */
     const val FREE_HEAP_SHARE = 0.5
 
-    /** Never run ELK above these sizes, whatever the heap */
-    const val MAX_NODES = 6000
-    const val MAX_EDGES = 15000
+    /** Default limits for the hierarchical layout; users can change them in the settings */
+    const val DEFAULT_MAX_SERVICES = 6000
+    const val DEFAULT_MAX_DEPENDENCIES = 15000
+
+    /** Raised limits are rounded up to the next multiple of these, so a slightly larger view still fits */
+    const val SERVICES_STEP = 1000
+    const val DEPENDENCIES_STEP = 5000
 
     /** Abort a running layout when less than this share of the maximum heap is left */
     const val ABORT_BELOW_FREE_SHARE = 0.15
@@ -28,22 +35,65 @@ object LayoutMemoryGuard {
     /** Layouts estimated below this never abort for low heap: they cannot exhaust it, and the IDE may just not have collected garbage yet */
     const val SMALL_LAYOUT_BYTES = 64L * 1024 * 1024
 
-    fun estimateBytes(nodes: Int, edges: Int): Long = nodes * BYTES_PER_NODE + edges * BYTES_PER_EDGE
+    /** Measured: about 1 second per 1,000 dependencies on the sample apps (large-flat: 15,212 in 14 s) */
+    private const val MS_PER_DEPENDENCY = 1.0
+
+    data class Limits(val maxServices: Int, val maxDependencies: Int) {
+        companion object {
+            val DEFAULT = Limits(DEFAULT_MAX_SERVICES, DEFAULT_MAX_DEPENDENCIES)
+        }
+    }
 
     /**
-     * Why the graph should not be laid out with ELK, or null if it may be
+     * What we know about laying out a view before starting
      */
-    fun refusalReason(nodes: Int, edges: Int, freeHeapBytes: Long = freeHeapBytes()): String? {
-        if (nodes > MAX_NODES) return "more than ${count(MAX_NODES)} services"
-        if (edges > MAX_EDGES) return "more than ${count(MAX_EDGES)} dependencies"
-        val needed = estimateBytes(nodes, edges)
-        val allowed = (freeHeapBytes * FREE_HEAP_SHARE).toLong()
-        if (needed > allowed) {
-            return "an estimated ${needed / MB} MB of memory, but only ${allowed / MB} MB can be spared " +
-                "(${freeHeapBytes / MB} MB of the IDE's heap is free)"
-        }
-        return null
+    data class Check(
+        val services: Int,
+        val dependencies: Int,
+        val limits: Limits,
+        val neededBytes: Long,
+        val freeHeapBytes: Long,
+        val maxHeapBytes: Long = maxHeapBytes(),
+    ) {
+        val overLimits: Boolean get() = services > limits.maxServices || dependencies > limits.maxDependencies
+
+        /** The estimate fits in the share of the free heap we are willing to use */
+        val memoryFits: Boolean get() = neededBytes <= (freeHeapBytes * FREE_HEAP_SHARE).toLong()
+
+        /** Even the IDE's whole heap is smaller than the estimate */
+        val exceedsWholeHeap: Boolean get() = neededBytes > maxHeapBytes
+
+        /** The layout is only started without asking when both hold */
+        val allowed: Boolean get() = !overLimits && memoryFits
+
+        /** Limits that cover this view, never lower than the current ones */
+        val raisedLimits: Limits get() = raiseLimits(limits, services, dependencies)
+
+        val estimatedSeconds: Int get() = estimateSeconds(dependencies)
     }
+
+    fun estimateBytes(nodes: Int, edges: Int): Long = nodes * BYTES_PER_NODE + edges * BYTES_PER_EDGE
+
+    fun estimateSeconds(edges: Int): Int = (edges * MS_PER_DEPENDENCY / 1000).toInt().coerceAtLeast(1)
+
+    fun check(
+        nodes: Int,
+        edges: Int,
+        limits: Limits,
+        freeHeapBytes: Long = freeHeapBytes(),
+        maxHeapBytes: Long = maxHeapBytes(),
+    ): Check = Check(nodes, edges, limits, estimateBytes(nodes, edges), freeHeapBytes, maxHeapBytes)
+
+    /**
+     * Limits that cover a view of this size with some headroom (the next full step above it).
+     * A limit that already covers the view is kept as it is.
+     */
+    fun raiseLimits(limits: Limits, nodes: Int, edges: Int): Limits = Limits(
+        maxServices = if (nodes <= limits.maxServices) limits.maxServices else roundUp(nodes, SERVICES_STEP),
+        maxDependencies = if (edges <= limits.maxDependencies) limits.maxDependencies else roundUp(edges, DEPENDENCIES_STEP),
+    )
+
+    private fun roundUp(value: Int, step: Int): Int = (value / step + 1) * step
 
     /**
      * Heap that is not in use right now. This counts garbage that has not been collected yet as used,
@@ -54,23 +104,28 @@ object LayoutMemoryGuard {
         return (runtime.maxMemory() - (runtime.totalMemory() - runtime.freeMemory())).coerceAtLeast(0)
     }
 
+    fun maxHeapBytes(): Long = Runtime.getRuntime().maxMemory()
+
     /**
      * True when a running layout should stop because the heap is nearly full
      */
-    fun isHeapLow(freeHeapBytes: Long = freeHeapBytes(), maxHeapBytes: Long = Runtime.getRuntime().maxMemory()): Boolean =
+    fun isHeapLow(freeHeapBytes: Long = freeHeapBytes(), maxHeapBytes: Long = maxHeapBytes()): Boolean =
         freeHeapBytes < maxHeapBytes * ABORT_BELOW_FREE_SHARE
 
     /**
-     * True when a running layout of this size should stop because the heap is nearly full
+     * True when a running layout of this size should stop because the heap is nearly full.
+     * This applies whatever limits the user chose.
      */
     fun shouldAbort(
         nodes: Int,
         edges: Int,
         freeHeapBytes: Long = freeHeapBytes(),
-        maxHeapBytes: Long = Runtime.getRuntime().maxMemory(),
+        maxHeapBytes: Long = maxHeapBytes(),
     ): Boolean = estimateBytes(nodes, edges) >= SMALL_LAYOUT_BYTES && isHeapLow(freeHeapBytes, maxHeapBytes)
 
-    private fun count(n: Int): String = String.format(java.util.Locale.US, "%,d", n)
+    fun count(n: Int): String = String.format(Locale.US, "%,d", n)
 
-    private const val MB = 1024 * 1024
+    fun count(n: Long): String = String.format(Locale.US, "%,d", n)
+
+    fun megabytes(bytes: Long): String = "${count(bytes / (1024 * 1024))} MB"
 }

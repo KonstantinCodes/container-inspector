@@ -14,5 +14,8 @@ build/
 
 # Test output
 *.log
+
+# Heap dumps
+*.hprof
 /.intellijPlatform/
 /.kotlin/
