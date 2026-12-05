@@ -58,7 +58,7 @@ The container XML is written whenever the dev container is rebuilt (`cache:clear
 
 ## What to test
 
-- **Load time and memory**: load `huge` (29k services, 10 MB). Compare the plugin's load time with `large-flat`, and watch the IDE's memory indicator. Above 8,000 visible services the plugin skips the hierarchical layout and shows a grid (with a notification), because the layout engine runs out of memory on `huge`.
+- **Load time and memory**: load `huge` (29k services, 10 MB). Compare the plugin's load time with `large-flat`, and watch the IDE's memory indicator. When a graph has more than 6,000 visible services or 15,000 dependencies, or its estimated layout memory does not fit in half of the IDE's free heap, the plugin skips the hierarchical layout and shows a grid with a notification. With the default 2 GB IDE heap, `huge` and the default config of `large-flat` show the grid.
 - **Layout**: groups (100 in `huge`), the "Single Nodes" toggle, the vendor toggle and focus mode. Also check minify via the second config in each project.
 - **Search**: search for `Manager` in `huge` (thousands of hits), then step through the results with previous/next.
 - **Expanding nodes**: expand `App\Hub\SharedHub` (2,000 dependents) and `App\FanOut\Aggregator` (500 dependencies) in `deep-chains`. Also expand `App\Shared\Logger` in `huge` (thousands of dependents) and `App\Shared\Handler\HandlerRegistry`, whose tagged iterator covers every fifth service.

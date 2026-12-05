@@ -79,6 +79,7 @@ class ElkLayoutAdapter {
         val modelOrder: OrderingStrategy,
         /** Brandes-Köpf alignment; BALANCED averages four candidate layouts, NONE takes the narrowest */
         val bkAlignment: FixedAlignment = FixedAlignment.BALANCED,
+        val edgeRouting: EdgeRouting = EdgeRouting.ORTHOGONAL,
     ) {
         companion object {
             val QUALITY = Tuning(
@@ -107,6 +108,23 @@ class ElkLayoutAdapter {
         groups: List<GroupInput> = emptyList(),
         tuning: Tuning = Tuning.forNodeCount(nodes.size),
         monitor: IElkProgressMonitor = NullElkProgressMonitor(),
+    ): LayoutResult {
+        while (!layoutLock.tryLock(50, java.util.concurrent.TimeUnit.MILLISECONDS)) {
+            if (monitor.isCanceled) throw CancellationException("Layout was cancelled")
+        }
+        try {
+            return computeLayoutLocked(nodes, edges, groups, tuning, monitor)
+        } finally {
+            layoutLock.unlock()
+        }
+    }
+
+    private fun computeLayoutLocked(
+        nodes: List<NodeInput>,
+        edges: List<EdgeInput>,
+        groups: List<GroupInput>,
+        tuning: Tuning,
+        monitor: IElkProgressMonitor,
     ): LayoutResult {
         // Create ELK graph
         val graph = ElkGraphUtil.createGraph()
@@ -340,7 +358,7 @@ class ElkLayoutAdapter {
     private fun applyLayeredOptions(node: ElkNode, tuning: Tuning) {
         node.setProperty(CoreOptions.ALGORITHM, "org.eclipse.elk.layered")
         node.setProperty(CoreOptions.DIRECTION, Direction.DOWN)
-        node.setProperty(CoreOptions.EDGE_ROUTING, EdgeRouting.ORTHOGONAL)
+        node.setProperty(CoreOptions.EDGE_ROUTING, tuning.edgeRouting)
 
         // Spacing configuration for clean appearance - prevent edge overlaps
         node.setProperty(CoreOptions.SPACING_NODE_NODE, 60.0)
@@ -386,11 +404,8 @@ class ElkLayoutAdapter {
         /** Above this many nodes the layout switches to [Tuning.FAST] */
         const val LARGE_GRAPH_THRESHOLD = 300
 
-        /**
-         * Callers should not ask ELK to lay out more nodes than this: large-flat (5,000 nodes) takes about
-         * 13 s, huge (20,000 nodes) runs out of a 6 GB heap.
-         */
-        const val MAX_NODES = 8000
+        /** One layout at a time: a superseded layout must finish cancelling before the next one allocates */
+        private val layoutLock = java.util.concurrent.locks.ReentrantLock()
 
         /** Stack for the layout thread; only reserved address space until ELK actually recurses that deep */
         private const val LAYOUT_THREAD_STACK_SIZE = 512L * 1024 * 1024

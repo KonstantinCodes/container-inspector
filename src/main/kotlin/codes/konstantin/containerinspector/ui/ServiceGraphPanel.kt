@@ -20,6 +20,7 @@ import com.intellij.ui.dsl.builder.*
 import com.intellij.util.ui.JBUI
 import codes.konstantin.containerinspector.layout.ElkLayoutAdapter
 import codes.konstantin.containerinspector.layout.GraphBounds
+import codes.konstantin.containerinspector.layout.LayoutMemoryGuard
 import codes.konstantin.containerinspector.model.ServiceDefinition
 import codes.konstantin.containerinspector.model.ServiceGraph
 import codes.konstantin.containerinspector.model.ServiceGroup
@@ -1554,17 +1555,13 @@ class ServiceGraphPanel(
                 return LayoutResult(layoutNodes, layoutEdges, emptyList(), groupAssignments.error)
             }
 
-            // ELK needs several GB of memory for tens of thousands of nodes (the huge sample app runs
-            // out of heap), which would endanger the whole IDE. Use the simple grid layout instead.
-            if (layoutNodes.size > ElkLayoutAdapter.MAX_NODES) {
-                applySimpleGridLayoutToNodes(layoutNodes)
-                return LayoutResult(
-                    layoutNodes, layoutEdges, emptyList(), groupAssignments.error,
-                    notice = "${layoutNodes.size} services are too many for the hierarchical layout (limit: ${ElkLayoutAdapter.MAX_NODES}), " +
-                        "so they are shown in a simple grid without groups. Hide vendor services, minify services or use focus mode to see the hierarchy."
-                )
+            // ELK shares the IDE's heap, and running it out of memory breaks the whole IDE.
+            // Only start it when the estimated memory fits comfortably; otherwise show a grid.
+            LayoutMemoryGuard.refusalReason(layoutNodes.size, layoutEdges.size)?.let { reason ->
+                return gridFallback(layoutNodes, layoutEdges, groupAssignments, "it would need $reason")
             }
 
+            val heapRanLow = java.util.concurrent.atomic.AtomicBoolean(false)
             try {
                 val elkAdapter = ElkLayoutAdapter()
 
@@ -1599,7 +1596,15 @@ class ServiceGraphPanel(
 
                 // Compute layout using ELK with groups (THIS IS THE SLOW PART - but now on background thread)
                 val monitor = object : org.eclipse.elk.core.util.BasicProgressMonitor() {
-                    override fun isCanceled(): Boolean = isCancelled()
+                    override fun isCanceled(): Boolean {
+                        if (isCancelled()) return true
+                        // Stop before the IDE runs out of memory (ELK checks this between its phases)
+                        if (LayoutMemoryGuard.shouldAbort(nodeInputs.size, edgeInputs.size)) {
+                            heapRanLow.set(true)
+                            return true
+                        }
+                        return false
+                    }
                 }
                 val elkLayoutResult = elkAdapter.computeLayout(nodeInputs, edgeInputs, groupInputs, monitor = monitor)
 
@@ -1642,7 +1647,13 @@ class ServiceGraphPanel(
                 return LayoutResult(layoutNodes, layoutEdges, resultGroupBoxes, groupAssignments.error)
 
             } catch (e: java.util.concurrent.CancellationException) {
-                throw e
+                if (!heapRanLow.get()) throw e
+                LOG.warn("Stopped the graph layout because the IDE's heap ran low (${layoutNodes.size} services, ${layoutEdges.size} dependencies)")
+                return gridFallback(layoutNodes, layoutEdges, groupAssignments, "the IDE's memory ran low while laying it out")
+            } catch (e: OutOfMemoryError) {
+                // The partial ELK graph is unreachable once we are here, so it can be collected
+                LOG.warn("The graph layout ran out of memory (${layoutNodes.size} services, ${layoutEdges.size} dependencies)", e)
+                return gridFallback(layoutNodes, layoutEdges, groupAssignments, "the layout ran out of memory")
             } catch (e: Throwable) {
                 if (e is VirtualMachineError && e !is StackOverflowError) throw e
                 // Fallback to simple grid layout if ELK fails (including running out of stack)
@@ -1650,6 +1661,21 @@ class ServiceGraphPanel(
                 applySimpleGridLayoutToNodes(layoutNodes)
                 return LayoutResult(layoutNodes, layoutEdges, emptyList(), groupAssignments.error)
             }
+        }
+
+        private fun gridFallback(
+            layoutNodes: List<Node>,
+            layoutEdges: List<Edge>,
+            groupAssignments: GroupAssignmentResult,
+            why: String
+        ): LayoutResult {
+            applySimpleGridLayoutToNodes(layoutNodes)
+            return LayoutResult(
+                layoutNodes, layoutEdges, emptyList(), groupAssignments.error,
+                notice = "${"%,d".format(layoutNodes.size)} services with ${"%,d".format(layoutEdges.size)} dependencies are shown as a simple grid " +
+                    "without groups, because $why. To see the hierarchy, show fewer services: hide vendor services, " +
+                    "hide single services, minify services in the configuration, or select a service and turn on focus mode."
+            )
         }
 
         /**
