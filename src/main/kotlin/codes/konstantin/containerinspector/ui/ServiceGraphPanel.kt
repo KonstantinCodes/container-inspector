@@ -5,6 +5,9 @@ import com.intellij.openapi.actionSystem.*
 import com.intellij.openapi.actionSystem.impl.ActionButton
 import com.intellij.openapi.actionSystem.impl.ActionToolbarImpl
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.diagnostic.Logger
+import com.intellij.openapi.progress.ProgressIndicator
+import com.intellij.openapi.progress.Task
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.ui.JBColor
@@ -16,6 +19,7 @@ import com.intellij.ui.components.panels.HorizontalLayout
 import com.intellij.ui.dsl.builder.*
 import com.intellij.util.ui.JBUI
 import codes.konstantin.containerinspector.layout.ElkLayoutAdapter
+import codes.konstantin.containerinspector.layout.GraphBounds
 import codes.konstantin.containerinspector.model.ServiceDefinition
 import codes.konstantin.containerinspector.model.ServiceGraph
 import codes.konstantin.containerinspector.model.ServiceGroup
@@ -29,6 +33,8 @@ import javax.swing.*
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+
+private val LOG = Logger.getInstance(ServiceGraphPanel::class.java)
 
 /**
  * Visual graph panel showing service dependencies as a node-link diagram
@@ -55,6 +61,8 @@ class ServiceGraphPanel(
     private val resultsLabel = JBLabel("")
     private val prevButton = ActionButton(
         object : AnAction("Previous Occurrence", "Go to previous search result", AllIcons.Actions.PreviousOccurence) {
+            override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
             override fun actionPerformed(e: AnActionEvent) {
                 navigateToPrevious()
             }
@@ -65,6 +73,8 @@ class ServiceGraphPanel(
     )
     private val nextButton = ActionButton(
         object : AnAction("Next Occurrence", "Go to next search result", AllIcons.Actions.NextOccurence) {
+            override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
             override fun actionPerformed(e: AnActionEvent) {
                 navigateToNext()
             }
@@ -86,6 +96,8 @@ class ServiceGraphPanel(
         "Show or hide vendor/library services",
         AllIcons.Actions.GroupByPackage
     ) {
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
         override fun isSelected(e: AnActionEvent): Boolean = showVendor
 
         override fun setSelected(e: AnActionEvent, state: Boolean) {
@@ -107,6 +119,8 @@ class ServiceGraphPanel(
         "Show or hide nodes without connections",
         AllIcons.General.ShowInfos
     ) {
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
         override fun isSelected(e: AnActionEvent): Boolean = showSingles
 
         override fun setSelected(e: AnActionEvent, state: Boolean) {
@@ -131,6 +145,8 @@ class ServiceGraphPanel(
         "Configure trace display options",
         AllIcons.Hierarchy.Class
     ) {
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
         override fun actionPerformed(e: AnActionEvent) {
             val button = e.inputEvent?.component as? java.awt.Component ?: return
             val popup = com.intellij.openapi.ui.popup.JBPopupFactory.getInstance()
@@ -154,6 +170,8 @@ class ServiceGraphPanel(
         "Focus on selected service and its immediate connections",
         AllIcons.General.InspectionsEye
     ) {
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
         override fun isSelected(e: AnActionEvent): Boolean = focusMode
 
         override fun setSelected(e: AnActionEvent, state: Boolean) {
@@ -175,6 +193,8 @@ class ServiceGraphPanel(
         "Synchronize service selection with editor",
         AllIcons.Actions.Attach
     ) {
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
         override fun isSelected(e: AnActionEvent): Boolean = linkWithEditor
 
         override fun setSelected(e: AnActionEvent, state: Boolean) {
@@ -208,6 +228,8 @@ class ServiceGraphPanel(
         "Pin service selection - prevents selection changes when navigating",
         AllIcons.General.Pin
     ) {
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
         override fun isSelected(e: AnActionEvent): Boolean = pinSelectedService
 
         override fun setSelected(e: AnActionEvent, state: Boolean) {
@@ -233,6 +255,8 @@ class ServiceGraphPanel(
         "Configure coverage display options",
         AllIcons.Toolwindows.ToolWindowCoverage
     ) {
+        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
         override fun actionPerformed(e: AnActionEvent) {
             val button = e.inputEvent?.component as? java.awt.Component ?: return
             val popup = com.intellij.openapi.ui.popup.JBPopupFactory.getInstance()
@@ -310,6 +334,8 @@ class ServiceGraphPanel(
                 // Setup zoom controls
                 val zoomOutButton = ActionButton(
                     object : AnAction("Zoom Out", "Decrease zoom level", AllIcons.General.ZoomOut) {
+                        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
                         override fun actionPerformed(e: AnActionEvent) {
                             graphCanvas.adjustZoomCentered(-0.1)
                         }
@@ -320,6 +346,8 @@ class ServiceGraphPanel(
                 )
                 val zoomInButton = ActionButton(
                     object : AnAction("Zoom In", "Increase zoom level", AllIcons.General.ZoomIn) {
+                        override fun getActionUpdateThread(): ActionUpdateThread = ActionUpdateThread.EDT
+
                         override fun actionPerformed(e: AnActionEvent) {
                             graphCanvas.adjustZoomCentered(0.1)
                         }
@@ -570,14 +598,35 @@ class ServiceGraphPanel(
         graphCanvas.currentGraph?.let { graphCanvas.setGraph(it) }
     }
 
+    private class AppRegexCache(val classNamePattern: String, val serviceIdPattern: String, val classNameRegex: Regex?, val serviceIdRegex: Regex?)
+
+    @Volatile
+    private var appRegexCache: AppRegexCache? = null
+
+    private fun appRegexes(classNamePattern: String, serviceIdPattern: String): Pair<Regex?, Regex?> {
+        val cached = appRegexCache
+        if (cached != null && cached.classNamePattern == classNamePattern && cached.serviceIdPattern == serviceIdPattern) {
+            return cached.classNameRegex to cached.serviceIdRegex
+        }
+        val fresh = AppRegexCache(
+            classNamePattern,
+            serviceIdPattern,
+            classNamePattern.takeIf { it.isNotBlank() }?.toRegex(),
+            serviceIdPattern.takeIf { it.isNotBlank() }?.toRegex()
+        )
+        appRegexCache = fresh
+        return fresh.classNameRegex to fresh.serviceIdRegex
+    }
+
     /**
-     * Check if a service is an app service based on active config
+     * Check if a service is an app service based on the given config (pass the active config;
+     * reading it from settings parses the config file, so callers fetch it once per layout)
      */
-    fun isAppService(service: ServiceDefinition): Boolean {
+    private fun isAppService(service: ServiceDefinition, config: codes.konstantin.containerinspector.model.Config?): Boolean {
         try {
-            val config = settings.getActiveConfig() ?: return !service.isVendorService()
-            val classNameRegex = config.appClassNameRegex.takeIf { it.isNotBlank() }?.toRegex()
-            val serviceIdRegex = config.appServiceIdRegex.takeIf { it.isNotBlank() }?.toRegex()
+            if (config == null) return !service.isVendorService()
+            // Called for every node on every repaint: compile the two patterns only when they change
+            val (classNameRegex, serviceIdRegex) = appRegexes(config.appClassNameRegex, config.appServiceIdRegex)
 
             val matchesClassName = service.className?.let { className ->
                 classNameRegex?.matches(className) ?: false
@@ -595,7 +644,7 @@ class ServiceGraphPanel(
     /**
      * Cached minify checker for performance
      */
-    private inner class MinifyChecker(config: codes.konstantin.containerinspector.model.Config) {
+    private inner class MinifyChecker(private val config: codes.konstantin.containerinspector.model.Config) {
         private val neverMinifyClassNamesList = config.neverMinifyClassNames.toSet()
 
         private val neverMinifyServiceIdsList = config.neverMinifyServiceIds.toSet()
@@ -624,7 +673,7 @@ class ServiceGraphPanel(
                 }
 
                 // Check minify non-app setting
-                if (minifyNonApp && !isAppService(service)) {
+                if (minifyNonApp && !isAppService(service, config)) {
                     return true
                 }
 
@@ -1180,9 +1229,9 @@ class ServiceGraphPanel(
         fun setGraph(graph: ServiceGraph) {
             currentGraph = graph
 
-            // Show loading state
-            val previousNodes = nodes
-            val previousEdges = edges
+            // Show loading state (while a layout is still running, "previous" is the last applied result)
+            val previousNodes = if (isLoading) appliedNodes else nodes
+            val previousEdges = if (isLoading) appliedEdges else edges
             isLoading = true
             nodes = emptyList()
             edges = emptyList()
@@ -1192,8 +1241,17 @@ class ServiceGraphPanel(
             revalidate()
             repaint()
 
-            // Run layout on background thread
-            ApplicationManager.getApplication().executeOnPooledThread {
+            // Run the layout in a cancellable background task. A newer call (toggle, config change, reload)
+            // cancels the running one, and only the newest result is applied.
+            layoutIndicator?.cancel()
+            val generation = ++layoutGeneration
+            val isNewGraph = graph !== lastLaidOutGraph
+            object : Task.Backgroundable(project, "Laying out service graph", true) {
+                override fun run(indicator: ProgressIndicator) {
+                layoutIndicator = indicator
+                if (generation != layoutGeneration) return
+                indicator.isIndeterminate = true
+                indicator.text = "Preparing service graph"
                 try {
                     val services = graph.getAllServices()
 
@@ -1207,7 +1265,7 @@ class ServiceGraphPanel(
                         if (minifyChecker?.shouldMinify(service) == true) return@filter false
 
                         // Check if we should show vendor services
-                        if (!showVendor && !this@ServiceGraphPanel.isAppService(service)) {
+                        if (!showVendor && !this@ServiceGraphPanel.isAppService(service, config)) {
                             return@filter false
                         }
 
@@ -1227,7 +1285,7 @@ class ServiceGraphPanel(
                             service = service,
                             x = 0.0,
                             y = 0.0,
-                            isVendorFn = { !isAppService(it) },
+                            isVendor = !isAppService(service, config),
                             minifiedDeps = graph.getDirectDependencies(service.id)
                                 .filter { minifyChecker?.shouldMinify(it) == true },
                             coveragePercentage = coverageData?.percentage,
@@ -1316,29 +1374,37 @@ class ServiceGraphPanel(
 
                     // Calculate group assignments and detect conflicts (reuse config)
                     val groups = config?.let { loadGroups(it) } ?: emptyList()
-                    println("DEBUG: Loaded ${groups.size} groups: ${groups.map { it.name }}")
-                    groups.forEach { group ->
-                        println("DEBUG: Group '${group.name}': serviceIds=${group.serviceIds}, classNames=${group.classNames}, serviceIdRegex=${group.serviceIdRegex}, classNameRegex=${group.classNameRegex}")
-                    }
                     val groupAssignments = config?.let { calculateGroupAssignmentsForLayout(it, groups, layoutNodes) } ?: GroupAssignmentResult(emptyMap(), null)
-                    println("DEBUG: Group assignments: ${groupAssignments.assignments.size} nodes assigned, error: ${groupAssignments.error}")
 
                     // Apply hierarchical layout with groups (heavy computation here)
-                    val layoutResult = computeHierarchicalLayout(groupAssignments, groups, layoutNodes, layoutEdges)
+                    indicator.checkCanceled()
+                    indicator.text = "Laying out ${layoutNodes.size} services"
+                    val layoutResult = computeHierarchicalLayout(groupAssignments, groups, layoutNodes, layoutEdges) {
+                        indicator.isCanceled || generation != layoutGeneration
+                    }
 
                     // Update UI on EDT
                     SwingUtilities.invokeLater {
+                        if (generation != layoutGeneration) return@invokeLater
+                        lastLaidOutGraph = graph
                         isLoading = false
                         nodes = layoutResult.nodes
                         edges = layoutResult.edges
+                        appliedNodes = nodes
+                        appliedEdges = edges
                         groupBoxes = layoutResult.groupBoxes
                         groupError = layoutResult.groupError
 
-                        println("DEBUG: Setting groupError to: $groupError")
+
+                        layoutResult.notice?.let { notice ->
+                            com.intellij.notification.NotificationGroupManager.getInstance()
+                                .getNotificationGroup("Container Inspector for Symfony")
+                                .createNotification("Large container", notice, com.intellij.notification.NotificationType.INFORMATION)
+                                .notify(project)
+                        }
 
                         // Show notification if there's a group error
                         if (groupError != null) {
-                            println("DEBUG: Showing notification for group error")
                             com.intellij.notification.NotificationGroupManager.getInstance()
                                 .getNotificationGroup("Container Inspector for Symfony")
                                 .createNotification(
@@ -1380,24 +1446,98 @@ class ServiceGraphPanel(
                             performSearch()
                         }
 
-                        // Center on selected node after layout is complete
+                        // Center on the selected node after layout is complete, otherwise
+                        // bring the graph into view (the old scroll position may show empty space)
                         if (shouldCenter && selectedNode != null) {
                             SwingUtilities.invokeLater {
                                 centerOnNode(selectedNode!!)
                             }
+                        } else {
+                            positionViewOnGraph(allowZoomChange = isNewGraph)
                         }
                     }
+                } catch (e: com.intellij.openapi.progress.ProcessCanceledException) {
+                    // Cancelled by the user or superseded: the platform calls onCancel()
+                    throw e
+                } catch (e: java.util.concurrent.CancellationException) {
+                    // ELK stopped because a newer layout was requested
+                    return
                 } catch (e: Exception) {
+                    LOG.warn("Failed to lay out the service graph", e)
                     // On error, restore previous state
                     SwingUtilities.invokeLater {
+                        if (generation != layoutGeneration) return@invokeLater
                         isLoading = false
                         nodes = previousNodes
                         edges = previousEdges
                         repaint()
                     }
-                    e.printStackTrace()
+                }
+                }
+
+                override fun onCancel() {
+                    // Cancelled from the progress UI: keep showing the previous graph
+                    if (generation == layoutGeneration) {
+                        isLoading = false
+                        nodes = previousNodes
+                        edges = previousEdges
+                        updatePreferredSize()
+                        revalidate()
+                        repaint()
+                    }
+                }
+            }.queue()
+        }
+
+        @Volatile
+        private var layoutIndicator: ProgressIndicator? = null
+
+        @Volatile
+        private var layoutGeneration = 0
+
+        private var lastLaidOutGraph: ServiceGraph? = null
+        private var appliedNodes = listOf<Node>()
+        private var appliedEdges = listOf<Edge>()
+
+        /**
+         * After a layout, show the graph instead of whatever the old scroll position points at.
+         * A graph that fits the viewport at a readable zoom is fitted (on a new graph only, so a
+         * toggle keeps the user's zoom); a larger one is centred on its first app service.
+         */
+        private fun positionViewOnGraph(allowZoomChange: Boolean) {
+            if (nodes.isEmpty()) return
+            val viewport = scrollPane.viewport
+            if (viewport.width <= 0 || viewport.height <= 0) return
+
+            val bounds = GraphBounds.of(nodes.map { GraphBounds.Box(it.x, it.y, it.width, it.height) })
+            if (allowZoomChange) {
+                val fitZoom = bounds.fitZoom(viewport.width.toDouble(), viewport.height.toDouble(), margin = 40.0)
+                val targetZoom = when {
+                    fitZoom >= 1.0 -> 1.0
+                    fitZoom >= GraphBounds.MIN_READABLE_ZOOM -> fitZoom
+                    else -> 1.0
+                }
+                if (targetZoom != zoomFactor) {
+                    zoomFactor = targetZoom
+                    updatePreferredSize()
+                    revalidate()
                 }
             }
+            scrollPane.validate()
+
+            val anchor = if (bounds.fitZoom(viewport.width.toDouble(), viewport.height.toDouble(), margin = 40.0) >= zoomFactor) {
+                // Everything fits: centre the whole graph
+                bounds.centerX to bounds.centerY
+            } else {
+                // Too big to see at once: start at the top-most app service (or the top-most service)
+                val node = nodes.filter { !it.isVendor }.minWithOrNull(compareBy({ it.y }, { it.x }))
+                    ?: nodes.minWith(compareBy({ it.y }, { it.x }))
+                (node.x + node.width / 2) to (node.y + node.height / 2)
+            }
+            val x = (anchor.first * zoomFactor - viewport.width / 2.0).toInt().coerceAtLeast(0)
+            val y = (anchor.second * zoomFactor - viewport.height / 2.0).toInt().coerceAtLeast(0)
+            viewport.viewPosition = Point(x, y)
+            repaint()
         }
 
         /**
@@ -1407,10 +1547,22 @@ class ServiceGraphPanel(
             groupAssignments: GroupAssignmentResult,
             groups: List<ServiceGroup>,
             layoutNodes: List<Node>,
-            layoutEdges: List<Edge>
+            layoutEdges: List<Edge>,
+            isCancelled: () -> Boolean = { false }
         ): LayoutResult {
             if (layoutNodes.isEmpty()) {
                 return LayoutResult(layoutNodes, layoutEdges, emptyList(), groupAssignments.error)
+            }
+
+            // ELK needs several GB of memory for tens of thousands of nodes (the huge sample app runs
+            // out of heap), which would endanger the whole IDE. Use the simple grid layout instead.
+            if (layoutNodes.size > ElkLayoutAdapter.MAX_NODES) {
+                applySimpleGridLayoutToNodes(layoutNodes)
+                return LayoutResult(
+                    layoutNodes, layoutEdges, emptyList(), groupAssignments.error,
+                    notice = "${layoutNodes.size} services are too many for the hierarchical layout (limit: ${ElkLayoutAdapter.MAX_NODES}), " +
+                        "so they are shown in a simple grid without groups. Hide vendor services, minify services or use focus mode to see the hierarchy."
+                )
             }
 
             try {
@@ -1446,7 +1598,10 @@ class ServiceGraphPanel(
                 }
 
                 // Compute layout using ELK with groups (THIS IS THE SLOW PART - but now on background thread)
-                val elkLayoutResult = elkAdapter.computeLayout(nodeInputs, edgeInputs, groupInputs)
+                val monitor = object : org.eclipse.elk.core.util.BasicProgressMonitor() {
+                    override fun isCanceled(): Boolean = isCancelled()
+                }
+                val elkLayoutResult = elkAdapter.computeLayout(nodeInputs, edgeInputs, groupInputs, monitor = monitor)
 
                 // Apply layout results to nodes
                 val nodeLayoutMap = elkLayoutResult.nodes.associateBy { it.id }
@@ -1476,20 +1631,22 @@ class ServiceGraphPanel(
                 }.filterNotNull()
 
                 // Store edge routing paths
+                // (keyed by id pair: Edge is a data class over whole nodes, so hashing it is expensive)
                 val edgePathMap = elkLayoutResult.edges.associate { edgeLayout ->
-                    val edge = layoutEdges.find { it.from.service.id == edgeLayout.fromId && it.to.service.id == edgeLayout.toId }
-                    edge to edgeLayout.points.map { Point2D(it.x + 50.0, it.y + 50.0) }
+                    (edgeLayout.fromId to edgeLayout.toId) to edgeLayout.points.map { Point2D(it.x + 50.0, it.y + 50.0) }
                 }
                 layoutEdges.forEach { edge ->
-                    edge.elkPath = edgePathMap[edge] ?: emptyList()
+                    edge.elkPath = edgePathMap[edge.from.service.id to edge.to.service.id] ?: emptyList()
                 }
 
                 return LayoutResult(layoutNodes, layoutEdges, resultGroupBoxes, groupAssignments.error)
 
-            } catch (e: Exception) {
-                // Fallback to simple grid layout if ELK fails
-                println("ELK layout failed: ${e.message}")
-                e.printStackTrace()
+            } catch (e: java.util.concurrent.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                if (e is VirtualMachineError && e !is StackOverflowError) throw e
+                // Fallback to simple grid layout if ELK fails (including running out of stack)
+                LOG.warn("ELK layout failed, falling back to a grid layout", e)
                 applySimpleGridLayoutToNodes(layoutNodes)
                 return LayoutResult(layoutNodes, layoutEdges, emptyList(), groupAssignments.error)
             }
@@ -1515,7 +1672,6 @@ class ServiceGraphPanel(
 
         private fun calculateGroupAssignmentsForLayout(config: codes.konstantin.containerinspector.model.Config, groups: List<ServiceGroup>, nodesToLayout: List<Node>): GroupAssignmentResult {
             if (groups.isEmpty()) {
-                println("DEBUG: No groups configured")
                 return GroupAssignmentResult(emptyMap(), null)
             }
 
@@ -1523,13 +1679,7 @@ class ServiceGraphPanel(
 
             // Assign each node to matching groups
             for (node in nodesToLayout) {
-                val matchingGroups = groups.filter { group ->
-                    val matches = group.matches(node.service)
-                    if (matches) {
-                        println("DEBUG: Service '${node.service.id}' matches group '${group.name}'")
-                    }
-                    matches
-                }
+                val matchingGroups = groups.filter { group -> group.matches(node.service) }
                 when {
                     matchingGroups.isEmpty() -> continue
                     matchingGroups.size == 1 -> assignments[node] = matchingGroups.first()
@@ -1577,6 +1727,12 @@ class ServiceGraphPanel(
         }
 
         fun clear() {
+            // Drop any layout still running for the old graph
+            layoutIndicator?.cancel()
+            layoutGeneration++
+            isLoading = false
+            appliedNodes = emptyList()
+            appliedEdges = emptyList()
             nodes = emptyList()
             edges = emptyList()
             highlightedNodes = emptySet()
@@ -1679,7 +1835,7 @@ class ServiceGraphPanel(
                             service = service,
                             x = 0.0,
                             y = 0.0,
-                            isVendorFn = { !isAppService(it) },
+                            isVendor = !isAppService(service, config),
                             minifiedDeps = graph.getDirectDependencies(service.id)
                                 .filter { minifyChecker?.shouldMinify(it) == true },
                             coveragePercentage = coverage,
@@ -1714,7 +1870,6 @@ class ServiceGraphPanel(
 
             // Draw group error if present
             if (groupError != null) {
-                println("DEBUG: Drawing group error in paintComponent: $groupError")
                 val errorTitle = "⚠ Group Configuration Error"
                 val errorMessage = groupError!!
 
@@ -1757,21 +1912,21 @@ class ServiceGraphPanel(
                 val boxY = padding
 
                 // Draw semi-transparent background
-                g2.color = Color(255, 240, 240, 240)
+                g2.color = JBColor(Color(255, 240, 240, 240), Color(80, 30, 30, 240))
                 g2.fillRoundRect(boxX, boxY, boxWidth, boxHeight, 10, 10)
 
                 // Draw border
-                g2.color = Color(220, 50, 50)
+                g2.color = JBColor(Color(220, 50, 50), Color(220, 80, 80))
                 g2.stroke = BasicStroke(2f)
                 g2.drawRoundRect(boxX, boxY, boxWidth, boxHeight, 10, 10)
 
                 // Draw title
-                g2.color = Color(180, 0, 0)
+                g2.color = JBColor(Color(180, 0, 0), Color(255, 140, 140))
                 g2.font = titleFont
                 g2.drawString(errorTitle, boxX + padding, boxY + padding + titleMetrics.ascent)
 
                 // Draw message lines
-                g2.color = Color(80, 0, 0)
+                g2.color = JBColor(Color(80, 0, 0), Color(240, 200, 200))
                 g2.font = messageFont
                 var yOffset = boxY + padding + titleMetrics.height + lineHeight
                 for (line in wrappedLines) {
@@ -1860,8 +2015,20 @@ class ServiceGraphPanel(
                 }
             }
 
+            // Only draw what intersects the area being repainted (in graph coordinates).
+            // Large graphs have thousands of nodes and edges, and the canvas repaints often.
+            val clip: Rectangle2D? = g2.clipBounds?.let { r -> Rectangle2D.Double(r.x - 60.0, r.y - 60.0, r.width + 120.0, r.height + 120.0) }
+            fun Edge.isVisible(): Boolean = clip == null || run {
+                val path = getRoutingPath()
+                if (path.isEmpty()) return@run true
+                var minX = Double.MAX_VALUE; var minY = Double.MAX_VALUE; var maxX = -Double.MAX_VALUE; var maxY = -Double.MAX_VALUE
+                for (p in path) { minX = min(minX, p.x); minY = min(minY, p.y); maxX = max(maxX, p.x); maxY = max(maxY, p.y) }
+                clip.intersects(minX, minY, maxX - minX + 1, maxY - minY + 1)
+            }
+
             // Draw normal edges first
             normalEdges.forEach { edge ->
+                if (!edge.isVisible()) return@forEach
                 val path = edge.getRoutingPath()
 
                 g2.color = JBColor.GRAY
@@ -1883,6 +2050,7 @@ class ServiceGraphPanel(
 
             // Draw highlighted edges on top
             highlightedEdges.forEach { edge ->
+                if (!edge.isVisible()) return@forEach
                 val path = edge.getRoutingPath()
 
                 // Determine color based on which chain the edge belongs to
@@ -1918,6 +2086,7 @@ class ServiceGraphPanel(
 
             // Draw nodes (on top of everything)
             nodes.forEach { node ->
+                if (clip != null && !clip.intersects(node.x, node.y, node.width, node.height)) return@forEach
                 node.draw(g2, pinSelectedService, showCoveragePercentage, showLineLevelCoverage, highlightLowCoverage)
             }
 
@@ -1993,14 +2162,15 @@ class ServiceGraphPanel(
         val nodes: List<Node>,
         val edges: List<Edge>,
         val groupBoxes: List<GroupBox>,
-        val groupError: String?
+        val groupError: String?,
+        val notice: String? = null
     )
 
     private data class Node(
         val service: ServiceDefinition,
         var x: Double,
         var y: Double,
-        val isVendorFn: (ServiceDefinition) -> Boolean,
+        val isVendor: Boolean,
         val minifiedDeps: List<ServiceDefinition> = emptyList(),
         var isHovered: Boolean = false,
         var isSearchResult: Boolean = false,
@@ -2027,9 +2197,7 @@ class ServiceGraphPanel(
         }
 
         private fun calculateSize() {
-            // Create temporary graphics to measure text
-            val dummyImage = java.awt.image.BufferedImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB)
-            val g2 = dummyImage.createGraphics()
+            val metrics = TextMetrics
 
             val serviceIdDiffers = service.className != null && service.className != service.id
 
@@ -2046,13 +2214,11 @@ class ServiceGraphPanel(
                 val fullClassName = service.className ?: service.id
 
                 // Measure FQCN
-                g2.font = Font("Dialog", Font.PLAIN, 9)
-                val fqcnFm = g2.fontMetrics
+                val fqcnFm = metrics.small
                 val fqcnWidth = fqcnFm.stringWidth(fullClassName)
 
                 // Measure @serviceId
-                g2.font = Font("Dialog", Font.BOLD, 13)
-                val serviceIdFm = g2.fontMetrics
+                val serviceIdFm = metrics.bold
                 val serviceIdText = "@${service.id}"
                 val serviceIdWidth = serviceIdFm.stringWidth(serviceIdText)
 
@@ -2063,13 +2229,11 @@ class ServiceGraphPanel(
                 val (namespace, className) = parseClassName()
 
                 // Measure namespace
-                g2.font = Font("Dialog", Font.PLAIN, 9)
-                val namespaceFm = g2.fontMetrics
+                val namespaceFm = metrics.small
                 val namespaceWidth = if (namespace.isNotEmpty()) namespaceFm.stringWidth(namespace) else 0
 
                 // Measure class name
-                g2.font = Font("Dialog", Font.BOLD, 13)
-                val classNameFm = g2.fontMetrics
+                val classNameFm = metrics.bold
                 val classNameWidth = classNameFm.stringWidth(className)
 
                 maxTextWidth = max(namespaceWidth, classNameWidth)
@@ -2078,12 +2242,9 @@ class ServiceGraphPanel(
             }
 
             // Measure minified dependencies
-            g2.font = Font("Dialog", Font.PLAIN, 9)
-            val minifiedFm = g2.fontMetrics
+            val minifiedFm = metrics.small
             val minifiedWidths = minifiedDeps.map { minifiedFm.stringWidth("@ ${it.id}") }
             val maxMinifiedWidth = minifiedWidths.maxOrNull() ?: 0
-
-            g2.dispose()
 
             // Calculate required dimensions
             val finalMaxWidth = max(maxTextWidth, maxMinifiedWidth)
@@ -2173,7 +2334,7 @@ class ServiceGraphPanel(
             path.closePath()
 
             // Draw outer flame (orange/red)
-            g2.color = Color(255, 140, 0, 200) // Orange
+            g2.color = JBColor(Color(255, 140, 0, 200), Color(255, 140, 0, 200)) // Orange in both themes
             g2.fill(path)
 
             // Draw inner flame (yellow)
@@ -2195,7 +2356,7 @@ class ServiceGraphPanel(
             )
             innerPath.closePath()
 
-            g2.color = Color(255, 220, 0, 220) // Bright yellow
+            g2.color = JBColor(Color(255, 220, 0, 220), Color(255, 220, 0, 220)) // Bright yellow in both themes
             g2.fill(innerPath)
         }
 
@@ -2248,7 +2409,6 @@ class ServiceGraphPanel(
 
         fun draw(g2: Graphics2D, pinSelectedService: Boolean, showCoveragePercentage: Boolean, showLineLevelCoverage: Boolean, highlightLowCoverage: Boolean) {
             // Background with solid color
-            val isVendor = isVendorFn(service)
 
             g2.color = when {
                 isSelected -> JBColor(Color(255, 255, 200), Color(120, 120, 60))  // Yellow for selection
@@ -2591,6 +2751,17 @@ class ServiceGraphPanel(
             }
             return if (truncated.isEmpty()) "..." else "$truncated..."
         }
+    }
+
+    /**
+     * Font metrics for sizing nodes, created once instead of once per node
+     */
+    private object TextMetrics {
+        private val graphics: Graphics2D by lazy {
+            com.intellij.util.ui.ImageUtil.createImage(1, 1, java.awt.image.BufferedImage.TYPE_INT_ARGB).createGraphics()
+        }
+        val small: FontMetrics by lazy { graphics.getFontMetrics(Font("Dialog", Font.PLAIN, 9)) }
+        val bold: FontMetrics by lazy { graphics.getFontMetrics(Font("Dialog", Font.BOLD, 13)) }
     }
 
     private data class Edge(val from: Node, val to: Node) {

@@ -1,13 +1,29 @@
 package codes.konstantin.containerinspector.layout
 
+import org.eclipse.elk.alg.layered.options.CrossingMinimizationStrategy
+import org.eclipse.elk.alg.layered.options.CycleBreakingStrategy
+import org.eclipse.elk.alg.layered.options.FixedAlignment
+import org.eclipse.elk.alg.layered.options.GraphCompactionStrategy
+import org.eclipse.elk.alg.layered.options.InteractiveReferencePoint
+import org.eclipse.elk.alg.layered.options.LayeredOptions
+import org.eclipse.elk.alg.layered.options.LayeringStrategy
+import org.eclipse.elk.alg.layered.options.NodePlacementStrategy
+import org.eclipse.elk.alg.layered.options.OrderingStrategy
+import org.eclipse.elk.alg.layered.options.SelfLoopDistributionStrategy
+import org.eclipse.elk.alg.layered.options.SelfLoopOrderingStrategy
+import org.eclipse.elk.alg.layered.options.WrappingStrategy
 import org.eclipse.elk.core.RecursiveGraphLayoutEngine
+import org.eclipse.elk.core.math.ElkPadding
 import org.eclipse.elk.core.options.CoreOptions
 import org.eclipse.elk.core.options.Direction
 import org.eclipse.elk.core.options.EdgeRouting
+import org.eclipse.elk.core.options.HierarchyHandling
+import org.eclipse.elk.core.util.IElkProgressMonitor
 import org.eclipse.elk.core.util.NullElkProgressMonitor
 import org.eclipse.elk.graph.ElkEdge
 import org.eclipse.elk.graph.ElkNode
 import org.eclipse.elk.graph.util.ElkGraphUtil
+import java.util.concurrent.CancellationException
 
 /**
  * Adapter for Eclipse Layout Kernel (ELK) to compute graph layouts
@@ -52,85 +68,61 @@ class ElkLayoutAdapter {
     )
 
     /**
+     * Knobs that trade layout quality for speed. [forNodeCount] picks the profile:
+     * graphs up to [LARGE_GRAPH_THRESHOLD] nodes keep the original high-quality settings,
+     * larger ones use cheaper crossing minimisation and node placement.
+     */
+    data class Tuning(
+        val thoroughness: Int,
+        val nodePlacement: NodePlacementStrategy,
+        /** PREFER_EDGES keeps the input order but sorts nodes with a quadratic insertion sort */
+        val modelOrder: OrderingStrategy,
+        /** Brandes-Köpf alignment; BALANCED averages four candidate layouts, NONE takes the narrowest */
+        val bkAlignment: FixedAlignment = FixedAlignment.BALANCED,
+    ) {
+        companion object {
+            val QUALITY = Tuning(
+                thoroughness = 127,
+                nodePlacement = NodePlacementStrategy.NETWORK_SIMPLEX,
+                modelOrder = OrderingStrategy.PREFER_EDGES,
+            )
+            val FAST = Tuning(
+                thoroughness = 7,
+                nodePlacement = NodePlacementStrategy.BRANDES_KOEPF,
+                modelOrder = OrderingStrategy.NONE,
+            )
+
+            fun forNodeCount(nodeCount: Int): Tuning = if (nodeCount > LARGE_GRAPH_THRESHOLD) FAST else QUALITY
+        }
+    }
+
+    /**
      * Compute layout using ELK's layered algorithm
+     *
+     * @param monitor lets the caller cancel a running layout (ELK checks it between its phases)
      */
     fun computeLayout(
         nodes: List<NodeInput>,
         edges: List<EdgeInput>,
-        groups: List<GroupInput> = emptyList()
+        groups: List<GroupInput> = emptyList(),
+        tuning: Tuning = Tuning.forNodeCount(nodes.size),
+        monitor: IElkProgressMonitor = NullElkProgressMonitor(),
     ): LayoutResult {
         // Create ELK graph
         val graph = ElkGraphUtil.createGraph()
+        applyLayeredOptions(graph, tuning)
 
-        // ===== Core Layout Configuration =====
-        graph.setProperty(CoreOptions.ALGORITHM, "org.eclipse.elk.layered")
-        graph.setProperty(CoreOptions.DIRECTION, Direction.DOWN)
-        graph.setProperty(CoreOptions.EDGE_ROUTING, EdgeRouting.ORTHOGONAL)
-
-        // Spacing configuration for clean appearance - prevent edge overlaps
-        graph.setProperty(CoreOptions.SPACING_NODE_NODE, 60.0) // Horizontal spacing between nodes
-        graph.setProperty(CoreOptions.SPACING_EDGE_NODE, 40.0) // Space between edges and nodes
-        graph.setProperty(CoreOptions.SPACING_EDGE_EDGE, 20.0) // Space between parallel edges (increased to prevent overlap)
-        graph.setProperty(CoreOptions.SPACING_EDGE_LABEL, 5.0)
-
-        // ===== Layered Algorithm Options =====
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.SPACING_NODE_NODE_BETWEEN_LAYERS, 120.0)
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.SPACING_EDGE_NODE_BETWEEN_LAYERS, 30.0)
-
-        // Crossing minimization - most important for clean diagrams
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.CROSSING_MINIMIZATION_STRATEGY,
-            org.eclipse.elk.alg.layered.options.CrossingMinimizationStrategy.LAYER_SWEEP)
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.THOROUGHNESS, 127) // Maximum quality
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.CROSSING_MINIMIZATION_SEMI_INTERACTIVE, false)
-
-        // Node placement strategy for better distribution
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.NODE_PLACEMENT_STRATEGY,
-            org.eclipse.elk.alg.layered.options.NodePlacementStrategy.NETWORK_SIMPLEX)
-
-        // Layer assignment - important for hierarchical clarity
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.LAYERING_STRATEGY,
-            org.eclipse.elk.alg.layered.options.LayeringStrategy.NETWORK_SIMPLEX)
-
-        // Cycle breaking for graphs with cycles
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.CYCLE_BREAKING_STRATEGY,
-            org.eclipse.elk.alg.layered.options.CycleBreakingStrategy.GREEDY)
-
-        // Edge routing optimizations
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.EDGE_ROUTING_SELF_LOOP_DISTRIBUTION,
-            org.eclipse.elk.alg.layered.options.SelfLoopDistributionStrategy.EQUALLY)
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.EDGE_ROUTING_SELF_LOOP_ORDERING,
-            org.eclipse.elk.alg.layered.options.SelfLoopOrderingStrategy.STACKED)
-
-        // Improve edge spacing and bendpoints (ELK 0.11+) - prevent overlapping edges
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.SPACING_EDGE_EDGE_BETWEEN_LAYERS, 25.0) // Increased spacing
-
-        // Node layering and ordering
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.CONSIDER_MODEL_ORDER_STRATEGY,
-            org.eclipse.elk.alg.layered.options.OrderingStrategy.PREFER_EDGES)
-
-        // High-level settings for quality
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.PRIORITY_STRAIGHTNESS, 10) // Prefer straight edges
-
+        // Root-only options
+        graph.setProperty(LayeredOptions.EDGE_ROUTING_SELF_LOOP_DISTRIBUTION, SelfLoopDistributionStrategy.EQUALLY)
+        graph.setProperty(LayeredOptions.EDGE_ROUTING_SELF_LOOP_ORDERING, SelfLoopOrderingStrategy.STACKED)
+        graph.setProperty(LayeredOptions.CROSSING_MINIMIZATION_SEMI_INTERACTIVE, false)
+        graph.setProperty(LayeredOptions.CONSIDER_MODEL_ORDER_STRATEGY, tuning.modelOrder)
         // Disable compaction to prevent "Invalid hitboxes" errors
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.COMPACTION_POST_COMPACTION_STRATEGY,
-            org.eclipse.elk.alg.layered.options.GraphCompactionStrategy.NONE)
-
-        // Interactive and incremental hints (for stability)
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.MERGE_EDGES, false) // Keep edges separate
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.MERGE_HIERARCHY_EDGES, false)
-
-        // Additional ELK 0.11 improvements
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.WRAPPING_STRATEGY,
-            org.eclipse.elk.alg.layered.options.WrappingStrategy.OFF) // No wrapping for clarity
-
-        // Improved node distribution
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.NODE_PLACEMENT_BK_FIXED_ALIGNMENT,
-            org.eclipse.elk.alg.layered.options.FixedAlignment.BALANCED)
-
-        // Hierarchical layout improvements for groups
-        graph.setProperty(CoreOptions.HIERARCHY_HANDLING, org.eclipse.elk.core.options.HierarchyHandling.INCLUDE_CHILDREN)
-        graph.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.INTERACTIVE_REFERENCE_POINT,
-            org.eclipse.elk.alg.layered.options.InteractiveReferencePoint.TOP_LEFT)
+        graph.setProperty(LayeredOptions.COMPACTION_POST_COMPACTION_STRATEGY, GraphCompactionStrategy.NONE)
+        graph.setProperty(LayeredOptions.WRAPPING_STRATEGY, WrappingStrategy.OFF)
+        // Hierarchical layout for groups
+        graph.setProperty(CoreOptions.HIERARCHY_HANDLING, HierarchyHandling.INCLUDE_CHILDREN)
+        graph.setProperty(LayeredOptions.INTERACTIVE_REFERENCE_POINT, InteractiveReferencePoint.TOP_LEFT)
 
         // Create group containers first (as parent ElkNodes)
         val groupContainers = mutableMapOf<String, ElkNode>()
@@ -140,49 +132,10 @@ class ElkLayoutAdapter {
             val groupNode = ElkGraphUtil.createNode(graph)
             groupNode.identifier = groupInput.id
 
-            // Configure as container
-            groupNode.setProperty(CoreOptions.NODE_LABELS_PADDING, org.eclipse.elk.core.math.ElkPadding(10.0, 10.0, 10.0, 10.0))
-            groupNode.setProperty(CoreOptions.PADDING, org.eclipse.elk.core.math.ElkPadding(20.0, 20.0, 20.0, 20.0))
-
-            // Apply full layered algorithm configuration to group contents (same as root)
-            groupNode.setProperty(CoreOptions.ALGORITHM, "org.eclipse.elk.layered")
-            groupNode.setProperty(CoreOptions.DIRECTION, Direction.DOWN)
-            groupNode.setProperty(CoreOptions.EDGE_ROUTING, EdgeRouting.ORTHOGONAL)
-
-            // Spacing configuration
-            groupNode.setProperty(CoreOptions.SPACING_NODE_NODE, 60.0)
-            groupNode.setProperty(CoreOptions.SPACING_EDGE_NODE, 40.0)
-            groupNode.setProperty(CoreOptions.SPACING_EDGE_EDGE, 20.0)
-            groupNode.setProperty(CoreOptions.SPACING_EDGE_LABEL, 5.0)
-
-            // Layered algorithm options
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.SPACING_NODE_NODE_BETWEEN_LAYERS, 120.0)
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.SPACING_EDGE_NODE_BETWEEN_LAYERS, 30.0)
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.SPACING_EDGE_EDGE_BETWEEN_LAYERS, 25.0)
-
-            // Crossing minimization for clean layout
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.CROSSING_MINIMIZATION_STRATEGY,
-                org.eclipse.elk.alg.layered.options.CrossingMinimizationStrategy.LAYER_SWEEP)
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.THOROUGHNESS, 127)
-
-            // Node placement and layering strategies
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.NODE_PLACEMENT_STRATEGY,
-                org.eclipse.elk.alg.layered.options.NodePlacementStrategy.NETWORK_SIMPLEX)
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.LAYERING_STRATEGY,
-                org.eclipse.elk.alg.layered.options.LayeringStrategy.NETWORK_SIMPLEX)
-
-            // Cycle breaking
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.CYCLE_BREAKING_STRATEGY,
-                org.eclipse.elk.alg.layered.options.CycleBreakingStrategy.GREEDY)
-
-            // Edge routing
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.PRIORITY_STRAIGHTNESS, 10)
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.MERGE_EDGES, false)
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.MERGE_HIERARCHY_EDGES, false)
-
-            // Fixed alignment
-            groupNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.NODE_PLACEMENT_BK_FIXED_ALIGNMENT,
-                org.eclipse.elk.alg.layered.options.FixedAlignment.BALANCED)
+            // Configure as container, with the same layered configuration as the root
+            groupNode.setProperty(CoreOptions.NODE_LABELS_PADDING, ElkPadding(10.0, 10.0, 10.0, 10.0))
+            groupNode.setProperty(CoreOptions.PADDING, ElkPadding(20.0, 20.0, 20.0, 20.0))
+            applyLayeredOptions(groupNode, tuning)
 
             groupContainers[groupInput.id] = groupNode
 
@@ -204,9 +157,9 @@ class ElkLayoutAdapter {
             elkNode.height = nodeInput.height
 
             // Configure node-specific options for better layout
-            elkNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.PORT_CONSTRAINTS,
+            elkNode.setProperty(LayeredOptions.PORT_CONSTRAINTS,
                 org.eclipse.elk.core.options.PortConstraints.FIXED_SIDE)
-            elkNode.setProperty(org.eclipse.elk.alg.layered.options.LayeredOptions.PORT_ALIGNMENT_DEFAULT,
+            elkNode.setProperty(LayeredOptions.PORT_ALIGNMENT_DEFAULT,
                 org.eclipse.elk.core.options.PortAlignment.CENTER)
 
             // Create ports for cleaner edge attachment
@@ -277,8 +230,11 @@ class ElkLayoutAdapter {
         }
 
         // Run layout algorithm
-        val layoutEngine = RecursiveGraphLayoutEngine()
-        layoutEngine.layout(graph, NullElkProgressMonitor())
+        // ELK recurses deeply on big graphs (huge sample app: StackOverflowError on a normal thread)
+        runWithLargeStack { RecursiveGraphLayoutEngine().layout(graph, monitor) }
+        if (monitor.isCanceled) {
+            throw CancellationException("Layout was cancelled")
+        }
 
         // Helper function to get absolute position (including parent offset)
         fun getAbsolutePosition(node: ElkNode): Pair<Double, Double> {
@@ -376,6 +332,68 @@ class ElkLayoutAdapter {
             totalWidth = graph.width,
             totalHeight = graph.height
         )
+    }
+
+    /**
+     * Layered-algorithm options shared by the root graph and every group container
+     */
+    private fun applyLayeredOptions(node: ElkNode, tuning: Tuning) {
+        node.setProperty(CoreOptions.ALGORITHM, "org.eclipse.elk.layered")
+        node.setProperty(CoreOptions.DIRECTION, Direction.DOWN)
+        node.setProperty(CoreOptions.EDGE_ROUTING, EdgeRouting.ORTHOGONAL)
+
+        // Spacing configuration for clean appearance - prevent edge overlaps
+        node.setProperty(CoreOptions.SPACING_NODE_NODE, 60.0)
+        node.setProperty(CoreOptions.SPACING_EDGE_NODE, 40.0)
+        node.setProperty(CoreOptions.SPACING_EDGE_EDGE, 20.0)
+        node.setProperty(CoreOptions.SPACING_EDGE_LABEL, 5.0)
+        node.setProperty(LayeredOptions.SPACING_NODE_NODE_BETWEEN_LAYERS, 120.0)
+        node.setProperty(LayeredOptions.SPACING_EDGE_NODE_BETWEEN_LAYERS, 30.0)
+        node.setProperty(LayeredOptions.SPACING_EDGE_EDGE_BETWEEN_LAYERS, 25.0)
+
+        // Crossing minimisation and node placement: the expensive part, tuned by graph size
+        node.setProperty(LayeredOptions.CROSSING_MINIMIZATION_STRATEGY, CrossingMinimizationStrategy.LAYER_SWEEP)
+        node.setProperty(LayeredOptions.THOROUGHNESS, tuning.thoroughness)
+        node.setProperty(LayeredOptions.NODE_PLACEMENT_STRATEGY, tuning.nodePlacement)
+        node.setProperty(LayeredOptions.NODE_PLACEMENT_BK_FIXED_ALIGNMENT, tuning.bkAlignment)
+
+        // Layer assignment and cycle breaking
+        node.setProperty(LayeredOptions.LAYERING_STRATEGY, LayeringStrategy.NETWORK_SIMPLEX)
+        node.setProperty(LayeredOptions.CYCLE_BREAKING_STRATEGY, CycleBreakingStrategy.GREEDY)
+
+        // Edges
+        node.setProperty(LayeredOptions.PRIORITY_STRAIGHTNESS, 10)
+        node.setProperty(LayeredOptions.MERGE_EDGES, false)
+        node.setProperty(LayeredOptions.MERGE_HIERARCHY_EDGES, false)
+    }
+
+    private fun runWithLargeStack(block: () -> Unit) {
+        var failure: Throwable? = null
+        val thread = Thread(null, {
+            try {
+                block()
+            } catch (e: Throwable) {
+                failure = e
+            }
+        }, "Container Inspector layout", LAYOUT_THREAD_STACK_SIZE)
+        thread.isDaemon = true
+        thread.start()
+        thread.join()
+        failure?.let { throw it }
+    }
+
+    companion object {
+        /** Above this many nodes the layout switches to [Tuning.FAST] */
+        const val LARGE_GRAPH_THRESHOLD = 300
+
+        /**
+         * Callers should not ask ELK to lay out more nodes than this: large-flat (5,000 nodes) takes about
+         * 13 s, huge (20,000 nodes) runs out of a 6 GB heap.
+         */
+        const val MAX_NODES = 8000
+
+        /** Stack for the layout thread; only reserved address space until ELK actually recurses that deep */
+        private const val LAYOUT_THREAD_STACK_SIZE = 512L * 1024 * 1024
     }
 
     data class NodeInput(
