@@ -66,7 +66,7 @@ class CoverageService(private val project: Project) {
     }
 
     private fun findVirtualFileForClass(className: String): VirtualFile? {
-        return ReadAction.compute<VirtualFile?, RuntimeException> {
+        return ReadAction.computeBlocking<VirtualFile?, RuntimeException> {
             try {
                 // Use PhpIndex to find the class directly by its fully qualified name
                 val phpIndex = com.jetbrains.php.PhpIndex.getInstance(project)

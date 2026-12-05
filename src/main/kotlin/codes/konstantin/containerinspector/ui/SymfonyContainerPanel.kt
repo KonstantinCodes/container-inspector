@@ -460,7 +460,9 @@ class SymfonyContainerPanel(private val project: Project) : JPanel(BorderLayout(
             javax.swing.SwingUtilities.invokeLater {
                 try {
                     // Get the currently selected file in the editor
-                    val fileEditorManager = com.intellij.openapi.fileEditor.FileEditorManager.getInstance(project)
+                    // Look the service up directly: FileEditorManager.getInstance() compiles to a Kotlin
+                    // companion call on 2026.3+, which does not exist on 2026.1/2026.2
+                    val fileEditorManager = project.getService(com.intellij.openapi.fileEditor.FileEditorManager::class.java)
                     val currentFile = fileEditorManager.selectedFiles.firstOrNull() ?: return@invokeLater
 
                     // Handle the file selection (this will update isActiveInEditor and optionally select)

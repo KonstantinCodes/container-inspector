@@ -1,10 +1,10 @@
 plugins {
-    id("org.jetbrains.kotlin.jvm") version "2.1.0"
-    id("org.jetbrains.intellij.platform") version "2.2.1"
+    id("org.jetbrains.kotlin.jvm") version "2.5.0"
+    id("org.jetbrains.intellij.platform") version "2.20.1"
 }
 
 group = "codes.konstantin"
-version = "1.2.1"
+version = "2.0.0"
 
 repositories {
     mavenCentral()
@@ -22,31 +22,51 @@ dependencies {
     // YAML parsing for config files
     implementation("org.yaml:snakeyaml:2.2")
 
+    // JSON parsing
+    implementation("org.json:json:20240303")
+
     // Test dependencies
     testImplementation("org.jetbrains.kotlin:kotlin-test")
     testImplementation("org.jetbrains.kotlin:kotlin-test-junit")
 
     intellijPlatform {
-        phpstorm("2025.3.2")
+        phpstorm("2026.3.1")
         bundledPlugin("com.jetbrains.php")
+        // Coverage API is a separate platform module since 2025.x layouts
+        bundledModule("intellij.platform.coverage")
+        bundledModule("intellij.platform.coverage.agent")
 
         pluginVerifier()
         zipSigner()
     }
 }
 
-tasks {
-    withType<JavaCompile> {
-        sourceCompatibility = "21"
-        targetCompatibility = "21"
-    }
+kotlin {
+    // Java 21 bytecode runs on every supported IDE (2026.1 ships JBR 21, 2026.3 ships JBR 25)
+    jvmToolchain(21)
 
-    withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile> {
-        compilerOptions {
-            jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+    compilerOptions {
+        // Call platform interface default methods directly instead of generating stubs that
+        // override them (which the Plugin Verifier reports as deprecated/experimental API overrides)
+        jvmDefault.set(org.jetbrains.kotlin.gradle.dsl.JvmDefaultMode.NO_COMPATIBILITY)
+    }
+}
+
+intellijPlatform {
+    // No GUI Designer forms or Java @NotNull to instrument; also avoids the Ant-based task deprecated in Gradle 10
+    instrumentCode = false
+
+    pluginVerification {
+        ides {
+            // Latest PhpStorm of every supported major release (sinceBuild 261 and newer)
+            create(org.jetbrains.intellij.platform.gradle.IntelliJPlatformType.PhpStorm, "2026.1.5.2")
+            create(org.jetbrains.intellij.platform.gradle.IntelliJPlatformType.PhpStorm, "2026.2.6")
+            recommended()
         }
     }
+}
 
+tasks {
     buildPlugin {
         from("LICENSE")
         from("THIRD_PARTY_LICENSES.md")
@@ -59,9 +79,15 @@ tasks {
     }
 
     patchPluginXml {
-        sinceBuild.set("253")
+        sinceBuild.set("261")
+        // No upper bound: stay installable on future IDE releases
+        untilBuild.set(provider { null })
 
         changeNotes.set("""
+            <h3>2.0.0</h3>
+            <ul>
+                <li><strong>Platform Update</strong> - Compatible with PhpStorm 2026.1 and newer, built against PhpStorm 2026.3</li>
+            </ul>
             <h3>1.2.1</h3>
             <ul>
                 <li><strong>Enhanced Trace Options</strong> - Converted full trace icon to menu with three options:</li>
