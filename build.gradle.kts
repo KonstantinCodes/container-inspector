@@ -32,7 +32,7 @@ dependencies {
     implementation("org.yaml:snakeyaml:2.7")
 
     // JSON parsing
-    implementation("org.json:json:20260814")
+    implementation("org.json:json:20261213")
 
     // Test dependencies
     testImplementation("org.jetbrains.kotlin:kotlin-test")
